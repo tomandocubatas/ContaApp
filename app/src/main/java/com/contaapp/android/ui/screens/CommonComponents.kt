@@ -313,38 +313,43 @@ fun CategoryRankingCard(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    val dark = MaterialTheme.colorScheme.background.red < 0.12f && MaterialTheme.colorScheme.background.green < 0.12f
-    val cardColor = if (dark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
     val top = categories
         .sortedByDescending { kotlin.math.abs(it.total) }
         .take(5)
     val max = top.maxOfOrNull { kotlin.math.abs(it.total) }?.takeIf { it > 0.0 } ?: 1.0
+    val sumAll = top.sumOf { kotlin.math.abs(it.total) }.takeIf { it > 0.0 } ?: 1.0
 
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = cardColor,
+            containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface
         ),
-        shape = RoundedCornerShape(ContaRadius.md),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
+        shape = RoundedCornerShape(ContaRadius.xl),
+        elevation = ContaCardDefaults.elevation(),
+        border = ContaCardDefaults.accentBorder(accent),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("${top.sumOf { it.count }} mov.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                StatusChip("${top.sumOf { it.count }} mov.", accent)
             }
             if (top.isEmpty()) {
                 Text(stringResource(R.string.commoncomponents_sin_categorias_en_este_periodo), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 top.forEachIndexed { index, category ->
+                    val sharePct = ((kotlin.math.abs(category.total) / sumAll) * 100.0).toInt().coerceIn(0, 100)
                     CategoryBarRow(
                         index = index + 1,
                         category = category,
                         progress = kotlin.math.abs(category.total) / max,
+                        sharePct = sharePct,
                         hidden = hidden,
                         accent = accent
                     )
+                    if (index < top.lastIndex) {
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+                    }
                 }
             }
         }
@@ -357,20 +362,34 @@ fun CategoryBarRow(
     category: CategoryBreakdown,
     progress: Double,
     hidden: Boolean,
-    accent: Color
+    accent: Color,
+    sharePct: Int? = null
 ) {
+    val badge = when (index) {
+        1 -> "🥇"
+        2 -> "🥈"
+        3 -> "🥉"
+        else -> "#$index"
+    }
     Column(verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.weight(1f)) {
                 Box(
-                    Modifier.size(28.dp).background(accent.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.sm)),
+                    Modifier
+                        .size(30.dp)
+                        .background(accent.copy(alpha = 0.14f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(index.toString(), color = accent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                    Text(badge, color = accent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
                 }
-                Text(category.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                Column(Modifier.weight(1f)) {
+                    Text(category.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
+                    if (sharePct != null) {
+                        Text("${category.count} mov. · $sharePct% del top", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             }
-            Text(money(kotlin.math.abs(category.total), hidden), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+            Text(money(kotlin.math.abs(category.total), hidden), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black)
         }
         ProgressBar(progress = progress, color = accent)
     }
@@ -1158,20 +1177,25 @@ fun SectionHeader(title: String, detail: String? = null) {
         ) {
             Box(
                 Modifier
-                    .width(3.dp)
-                    .height(16.dp)
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+                    .width(4.dp)
+                    .height(18.dp)
+                    .background(
+                        Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)),
+                        RoundedCornerShape(50)
+                    )
             )
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onBackground)
         }
         if (!detail.isNullOrBlank()) {
             Text(
                 detail,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(50))
-                    .padding(horizontal = ContaSpacing.sm, vertical = 2.dp)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f), RoundedCornerShape(50))
+                    .border(0.7.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.24f), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
             )
         }
     }
@@ -1226,7 +1250,8 @@ fun ExecutiveKpiCard(
     val onSurface = MaterialTheme.colorScheme.onSurface
     Card(
         colors = CardDefaults.cardColors(containerColor = surface),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
+        elevation = ContaCardDefaults.elevation(),
+        border = ContaCardDefaults.accentBorder(color),
         shape = RoundedCornerShape(ContaRadius.xl),
         modifier = modifier
     ) {
@@ -1239,17 +1264,17 @@ fun ExecutiveKpiCard(
                 Modifier
                     .size(44.dp)
                     .background(
-                        Brush.linearGradient(listOf(color.copy(alpha = 0.18f), color.copy(alpha = 0.08f))),
-                        RoundedCornerShape(ContaRadius.md)
+                        Brush.linearGradient(listOf(color.copy(alpha = 0.22f), color.copy(alpha = 0.08f))),
+                        CircleShape
                     )
-                    .border(0.8.dp, color.copy(alpha = 0.28f), RoundedCornerShape(ContaRadius.md)),
+                    .border(1.dp, color.copy(alpha = 0.36f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(painterResource(iconRes), contentDescription = null, tint = color, modifier = Modifier.size(21.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                FitText(value, color = onSurface, fontWeight = FontWeight.Black)
+                FitText(value, color = onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
                 Text(detail, color = color, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (sparkValues.isNotEmpty()) {
@@ -1594,7 +1619,7 @@ fun FilterPanel(content: @Composable () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.md),
+        shape = RoundedCornerShape(ContaRadius.xl),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
