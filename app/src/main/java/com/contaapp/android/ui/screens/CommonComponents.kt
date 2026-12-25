@@ -446,49 +446,158 @@ fun MovementDetailSheet(
     val category = movementCategory(movement, categories)
     val accent = categoryColor(category, if (movement.amount >= 0.0) ContaIncome else ContaDanger)
     val accountName = movementAccountName(movement, accounts)
+    val accountCurrency = accounts.firstOrNull { it.id == movement.accountId }?.currency ?: "EUR"
     val link = movementLinkLabel(movement, debts, insurances)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var copied by remember(movement.id) { mutableStateOf(false) }
+    val receiptBrush = Brush.linearGradient(
+        listOf(Color(0xFF0A1D35), Color(0xFF0F172A), Color(0xFF0C1524))
+    )
+    val amountDisplay = signedMoney(movement.amount, hidden, accountCurrency)
+    val isIncome = movement.amount >= 0.0
+
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = ContaSpacing.lg).padding(bottom = ContaSpacing.xl),
             verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
         ) {
-            Text(stringResource(R.string.commoncomponents_detalle_del_movimiento), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            // Apple Wallet / Revolut Receipt Hero Card
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.76f)),
-                shape = RoundedCornerShape(ContaRadius.xl)
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.36f)),
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(receiptBrush, RoundedCornerShape(24.dp))
+                        .padding(horizontal = ContaSpacing.lg, vertical = ContaSpacing.lg),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+                ) {
+                    Box(
+                        Modifier
+                            .size(60.dp)
+                            .background(accent.copy(alpha = 0.18f), CircleShape)
+                            .border(1.5.dp, accent.copy(alpha = 0.50f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painterResource(categoryIcon(category, movement)),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    Text(
+                        if (isIncome) "↑ INGRESO" else "↓ GASTO",
+                        color = if (isIncome) Color(0xFF2EE8B6) else Color(0xFFFF7B7B),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    FitText(
+                        amountDisplay,
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        movement.description,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Text(
+                        "${movement.date.take(10)} · ${category?.name ?: movement.categoryName ?: movement.type}",
+                        color = Color.White.copy(alpha = 0.68f),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Box(
-                            Modifier.size(50.dp).background(accent.copy(alpha = 0.14f), RoundedCornerShape(ContaRadius.lg)),
-                            contentAlignment = Alignment.Center
+                            Modifier
+                                .background(
+                                    (if (movement.reviewed) Color(0xFF2EE8B6) else Color(0xFFFBBF24)).copy(alpha = 0.18f),
+                                    RoundedCornerShape(50)
+                                )
+                                .border(
+                                    0.8.dp,
+                                    (if (movement.reviewed) Color(0xFF2EE8B6) else Color(0xFFFBBF24)).copy(alpha = 0.45f),
+                                    RoundedCornerShape(50)
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
-                            Icon(painterResource(categoryIcon(category, movement)), contentDescription = null, tint = accent, modifier = Modifier.size(26.dp))
+                            Text(
+                                if (movement.reviewed) "✓ Revisado" else "⏳ Pendiente",
+                                color = if (movement.reviewed) Color(0xFF2EE8B6) else Color(0xFFFBBF24),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(movement.description, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text("${movement.date.take(10)} · ${category?.name ?: movement.categoryName ?: movement.type}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        if (movement.isDuplicate) {
+                            Box(
+                                Modifier
+                                    .background(Color(0xFFFF7B7B).copy(alpha = 0.18f), RoundedCornerShape(50))
+                                    .border(0.8.dp, Color(0xFFFF7B7B).copy(alpha = 0.45f), RoundedCornerShape(50))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    "Duplicado",
+                                    color = Color(0xFFFF7B7B),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(if (movement.amount >= 0.0) "Ingreso" else "Gasto", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                            Text(signedMoney(movement.amount, hidden), color = accent, style = MaterialTheme.typography.amountLarge)
-                        }
-                        StatusChip(if (movement.reviewed) "Revisado" else "Pendiente", if (movement.reviewed) ContaIncome else ContaWarning)
-                    }
-                    ProgressBar(
-                        progress = if (movement.amount >= 0.0) 1.0 else 0.72,
-                        color = accent
+                }
+            }
+
+            // Acción rápida de copiar resumen del recibo
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                        val summaryText = "${movement.description} · $amountDisplay (${movement.date.take(10)})"
+                        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Movimiento ContaApp", summaryText))
+                        copied = true
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                    shape = RoundedCornerShape(50),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (copied) ContaIncome.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    )
+                ) {
+                    Text(
+                        if (copied) "✓ Resumen copiado" else "Copiar resumen",
+                        color = if (copied) ContaIncome else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge
                     )
                 }
             }
+
             QualityBadges(movement = movement, accountName = accountName, category = category, link = link)
             MovementContextCard(
                 type = movement.type,
                 account = accountName ?: "Cuenta no informada por la API",
-                category = category?.name ?: movement.categoryName ?: "Sin categoria",
-                link = link ?: "Sin vinculacion detectada",
+                category = category?.name ?: movement.categoryName ?: "Sin categoría",
+                link = link ?: "Sin vinculación detectada",
                 accent = accent
             )
             if (movement.hasSplits && parts.isEmpty()) DetailLine(stringResource(R.string.commoncomponents_desglose), "Movimiento con splits")
@@ -501,7 +610,7 @@ fun MovementDetailSheet(
                     Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(if (movement.parentMovementId != null) "Otras partes del desglose · ${parts.size}" else "Desglose · ${parts.size} partes", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black)
-                            Text(signedMoney(parts.sumOf { it.amount }, hidden), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                            Text(signedMoney(parts.sumOf { it.amount }, hidden, accountCurrency), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                         }
                         parts.forEach { part ->
                             val partCategory = movementCategory(part, categories)
@@ -514,7 +623,7 @@ fun MovementDetailSheet(
                                     Text(part.description, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(partCategory?.name ?: part.categoryName ?: part.type, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                 }
-                                Text(signedMoney(part.amount, hidden), color = if (part.amount >= 0.0) ContaIncome else ContaExpense, fontWeight = FontWeight.Black)
+                                Text(signedMoney(part.amount, hidden, accountCurrency), color = if (part.amount >= 0.0) ContaIncome else ContaExpense, fontWeight = FontWeight.Black)
                             }
                         }
                     }
@@ -522,8 +631,12 @@ fun MovementDetailSheet(
             }
             if (movement.isDuplicate) DetailLine(stringResource(R.string.commoncomponents_duplicado), "Marcado como posible duplicado")
             movement.notes?.let { DetailLine(stringResource(R.string.commoncomponents_notas), it) }
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(50)) {
-                Text(stringResource(R.string.commoncomponents_cerrar))
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = RoundedCornerShape(50)
+            ) {
+                Text(stringResource(R.string.commoncomponents_cerrar), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -534,13 +647,15 @@ fun MovementContextCard(type: String, account: String, category: String, link: S
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.lg)
+        shape = RoundedCornerShape(ContaRadius.xl)
     ) {
         Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
             Text(stringResource(R.string.commoncomponents_contexto), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black)
-            DetailLine(stringResource(R.string.commoncomponents_tipo), type)
-            DetailLine(stringResource(R.string.commoncomponents_cuenta), account)
-            DetailLine(stringResource(R.string.commoncomponents_categoria), category)
+            ReceiptRow(stringResource(R.string.commoncomponents_tipo), type)
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+            ReceiptRow(stringResource(R.string.commoncomponents_cuenta), account)
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+            ReceiptRow(stringResource(R.string.commoncomponents_categoria), category)
             Row(
                 Modifier.fillMaxWidth().background(accent.copy(alpha = 0.09f), RoundedCornerShape(ContaRadius.md)).padding(ContaSpacing.sm),
                 horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm),
@@ -553,6 +668,26 @@ fun MovementContextCard(type: String, account: String, category: String, link: S
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ReceiptRow(label: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.width(ContaSpacing.md))
+        Text(
+            value,
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -955,24 +1090,31 @@ fun AttentionCard(title: String, value: String, detail: String, color: Color, mo
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.md),
+        shape = RoundedCornerShape(ContaRadius.lg),
         modifier = modifier
             .fillMaxWidth()
             .let { base ->
                 if (onClick == null) base
-                else base.clip(RoundedCornerShape(ContaRadius.md)).clickable(onClickLabel = "Abrir $title", onClick = onClick)
+                else base.clip(RoundedCornerShape(ContaRadius.lg)).clickable(onClickLabel = "Abrir $title", onClick = onClick)
             }
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(ContaSpacing.md),
+            Modifier.fillMaxWidth().padding(horizontal = ContaSpacing.md, vertical = ContaSpacing.md),
             horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 Modifier
+                    .width(4.dp)
+                    .height(38.dp)
+                    .background(color, RoundedCornerShape(50))
+            )
+            Box(
+                Modifier
                     .height(42.dp)
                     .widthIn(min = if (compactValue) 42.dp else 82.dp, max = 116.dp)
                     .background(color.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.md))
+                    .border(0.8.dp, color.copy(alpha = 0.28f), RoundedCornerShape(ContaRadius.md))
                     .padding(horizontal = ContaSpacing.sm),
                 contentAlignment = Alignment.Center
             ) {
@@ -988,6 +1130,14 @@ fun AttentionCard(title: String, value: String, detail: String, color: Color, mo
             Column(Modifier.weight(1f)) {
                 Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+            if (onClick != null) {
+                Text(
+                    "›",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }

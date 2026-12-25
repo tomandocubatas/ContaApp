@@ -221,20 +221,44 @@ fun ChartsScreen(state: ContaUiState, onChartFiltersChanged: (MovementFilters) -
     }
 }
 
-enum class ChartSection(val label: String) {
-    Summary("Resumen"),
-    Categories("Categorias"),
-    Trends("Tendencias"),
-    Debt("Deuda"),
-    Rentals("Alquileres")
+enum class ChartSection(val label: String, val badge: String) {
+    Summary("Resumen", "📊"),
+    Categories("Categorías", "🏷️"),
+    Trends("Tendencias", "📈"),
+    Debt("Deuda", "🏦"),
+    Rentals("Alquileres", "🏠")
 }
 
 @Composable
 fun ChartSectionSelector(section: ChartSection, onSection: (ChartSection) -> Unit) {
-    FilterPanel {
-        CompactFilterSection(R.drawable.ic_chart, "Vista de analisis") {
-            ChartSection.entries.forEach { option ->
-                FilterButton(option.label, section == option) { onSection(option) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    androidx.compose.foundation.lazy.LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+    ) {
+        items(ChartSection.entries.size) { index ->
+            val option = ChartSection.entries[index]
+            val selected = section == option
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surface
+                    )
+                    .clickable {
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        onSection(option)
+                    }
+                    .padding(horizontal = 14.dp, vertical = 9.dp)
+            ) {
+                Text(
+                    "${option.badge} ${option.label}",
+                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1
+                )
             }
         }
     }
@@ -492,30 +516,96 @@ fun ChartPeriodPanel(
 @Composable
 fun ChartsSummaryCard(state: ContaUiState) {
     val dashboard = state.dashboard
+    val income = dashboard?.income ?: 0.0
+    val expense = dashboard?.expense ?: 0.0
+    val net = dashboard?.net ?: 0.0
+    val savingsRate = if (income > 0.0) ((net / income) * 100.0).coerceIn(-100.0, 100.0) else 0.0
+    val positiveNet = net >= 0.0
+    val vaultBrush = Brush.linearGradient(
+        listOf(Color(0xFF062A2C), Color(0xFF0A1D35), Color(0xFF0C1524))
+    )
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.xl),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            (if (positiveNet) Color(0xFF2EE8B6) else Color(0xFFFF7B7B)).copy(alpha = 0.34f)
+        ),
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(ContaSpacing.lg),
-            horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier.size(48.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(ContaRadius.lg)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(painterResource(R.drawable.ic_receipt), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
-                Text(stringResource(R.string.charts_panel_de_evolucion), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                Text(
-                    "Balance ${money(dashboard?.totalBalance ?: 0.0, state.privacyMode)} · Neto ${money(dashboard?.net ?: 0.0, state.privacyMode)}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
+        Box(Modifier.fillMaxWidth().background(vaultBrush, RoundedCornerShape(24.dp))) {
+            Canvas(Modifier.matchParentSize()) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(Color(0xFF2EE8B6).copy(alpha = 0.18f), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(size.width * 0.86f, size.height * 0.18f),
+                        radius = size.width * 0.44f
+                    ),
+                    radius = size.width * 0.44f,
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.86f, size.height * 0.18f)
                 )
+            }
+            Column(
+                Modifier.fillMaxWidth().padding(ContaSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(R.string.charts_panel_de_evolucion),
+                        color = Color.White.copy(alpha = 0.72f),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Box(
+                        Modifier
+                            .background(
+                                (if (positiveNet) Color(0xFF2EE8B6) else Color(0xFFFF7B7B)).copy(alpha = 0.18f),
+                                RoundedCornerShape(50)
+                            )
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            if (income > 0.0) "Ahorro ${percent(savingsRate)}" else "Sin ingresos",
+                            color = if (positiveNet) Color(0xFF2EE8B6) else Color(0xFFFF7B7B),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    FitText(
+                        signedMoney(net, state.privacyMode),
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        "Balance total ${money(dashboard?.totalBalance ?: 0.0, state.privacyMode)}",
+                        color = Color.White.copy(alpha = 0.68f),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+                ) {
+                    DarkMiniMetric(
+                        label = "↑ Ingresos",
+                        value = money(income, state.privacyMode),
+                        color = Color(0xFF2EE8B6),
+                        modifier = Modifier.weight(1f)
+                    )
+                    DarkMiniMetric(
+                        label = "↓ Gastos",
+                        value = money(expense, state.privacyMode),
+                        color = Color(0xFFFF7B7B),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }

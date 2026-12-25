@@ -297,27 +297,79 @@ fun AccountBankHeader(bank: String, total: Double, hidden: Boolean) {
 fun AccountsTotalCard(accounts: List<BankAccountBalance>, hidden: Boolean) {
     val total = accounts.sumOf { it.balance }
     val negative = accounts.count { it.balance < 0.0 }
+    val positive = accounts.size - negative
+    val vaultBrush = Brush.linearGradient(
+        listOf(Color(0xFF07233E), Color(0xFF0A1D35), Color(0xFF0C1524))
+    )
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.md),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.34f)),
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(ContaSpacing.lg),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(stringResource(R.string.accounts_patrimonio_en_cuentas), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                Text(money(total, hidden), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.accounts_cuentas_en_negativo, negative), color = if (negative > 0) ContaDanger else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Box(Modifier.fillMaxWidth().background(vaultBrush, RoundedCornerShape(24.dp))) {
+            Canvas(Modifier.matchParentSize()) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(Color(0xFF38BDF8).copy(alpha = 0.22f), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(size.width * 0.88f, size.height * 0.16f),
+                        radius = size.width * 0.45f
+                    ),
+                    radius = size.width * 0.45f,
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.88f, size.height * 0.16f)
+                )
             }
-            Box(
-                Modifier.size(48.dp).background(ContaCoral.copy(alpha = 0.16f), RoundedCornerShape(ContaRadius.md)),
-                contentAlignment = Alignment.Center
+            Column(
+                Modifier.fillMaxWidth().padding(ContaSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
             ) {
-                Text(accounts.size.toString(), color = ContaCoral, fontWeight = FontWeight.Black)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(R.string.accounts_patrimonio_en_cuentas),
+                        color = Color.White.copy(alpha = 0.72f),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Box(
+                        Modifier
+                            .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            "${accounts.size} ${if (accounts.size == 1) "cuenta" else "cuentas"}",
+                            color = Color(0xFF7DD3FC),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                FitText(
+                    money(total, hidden),
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Black
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+                ) {
+                    DarkMiniMetric(
+                        label = "En positivo",
+                        value = "$positive",
+                        color = Color(0xFF2EE8B6),
+                        modifier = Modifier.weight(1f)
+                    )
+                    DarkMiniMetric(
+                        label = "En negativo",
+                        value = "$negative",
+                        color = if (negative > 0) Color(0xFFFF7B7B) else Color.White.copy(alpha = 0.72f),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -325,28 +377,41 @@ fun AccountsTotalCard(accounts: List<BankAccountBalance>, hidden: Boolean) {
 
 @Composable
 fun AccountRow(account: BankAccountBalance, hidden: Boolean, onClick: () -> Unit) {
+    val isPositive = account.balance >= 0.0
+    val accent = if (isPositive) ExecutiveSky else ContaDanger
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.md)
+        shape = RoundedCornerShape(ContaRadius.lg)
     ) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = ContaSpacing.md, vertical = ContaSpacing.sm),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = ContaSpacing.md, vertical = ContaSpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(40.dp).background(ExecutiveSky.copy(alpha = 0.14f), RoundedCornerShape(ContaRadius.md)),
+                Modifier
+                    .size(44.dp)
+                    .background(accent.copy(alpha = 0.14f), androidx.compose.foundation.shape.CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Text(account.bankName.take(1).ifBlank { "C" }, color = ExecutiveSky, fontWeight = FontWeight.Black)
+                Text(account.bankName.take(1).ifBlank { "C" }, color = accent, fontWeight = FontWeight.Black)
             }
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(account.accountName.ifBlank { "Cuenta" }, fontWeight = FontWeight.SemiBold)
-                Text(account.bankName.ifBlank { "Banco" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(account.accountName.ifBlank { "Cuenta" }, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(account.bankName.ifBlank { "Banco" }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(money(account.balance, hidden), fontWeight = FontWeight.Bold)
+            Text(
+                money(account.balance, hidden, account.currency),
+                color = if (isPositive) MaterialTheme.colorScheme.onSurface else ContaDanger,
+                fontWeight = FontWeight.Black
+            )
+            Text(
+                "›",
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
