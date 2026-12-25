@@ -634,23 +634,28 @@ fun WalletMetricCard(title: String, value: String, color: Color, modifier: Modif
 fun FinancialPulseCard(dashboard: DashboardSummary, hidden: Boolean, modifier: Modifier = Modifier) {
     val activityTotal = (dashboard.income + dashboard.expense).takeIf { it > 0.0 } ?: 1.0
     val incomeProgress = dashboard.income / activityTotal
+    val incomePct = (incomeProgress * 100.0).toInt().coerceIn(0, 100)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.lg),
+        shape = RoundedCornerShape(ContaRadius.xl),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
-            SectionHeader(stringResource(R.string.home_pulso_financiero), "periodo")
-            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+            SectionHeader(stringResource(R.string.home_pulso_financiero), "$incomePct% ingresos")
+            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs), modifier = Modifier.fillMaxWidth()) {
                 Box(Modifier.weight(incomeProgress.toFloat().coerceAtLeast(0.08f)).height(10.dp).background(ContaIncome, RoundedCornerShape(50)))
                 Box(Modifier.weight((1.0 - incomeProgress).toFloat().coerceAtLeast(0.08f)).height(10.dp).background(ContaExpense, RoundedCornerShape(50)))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md), modifier = Modifier.fillMaxWidth()) {
-                PulseLine(stringResource(R.string.home_ingresos), money(dashboard.income, hidden), ContaIncome, Modifier.weight(1f))
-                PulseLine(stringResource(R.string.home_gastos), money(dashboard.expense, hidden), ContaExpense, Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                ComparisonMetric(stringResource(R.string.home_ingresos), dashboard.income, ContaIncome, hidden, Modifier.weight(1f))
+                ComparisonMetric(stringResource(R.string.home_gastos), dashboard.expense, ContaExpense, hidden, Modifier.weight(1f))
             }
-            PulseLine(stringResource(R.string.home_neto_del_periodo), money(dashboard.net, hidden), if (dashboard.net >= 0.0) ContaIncome else ContaDanger)
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.home_neto_del_periodo), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                Text(signedMoney(dashboard.net, hidden), color = if (dashboard.net >= 0.0) ContaIncome else ContaDanger, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
 }
@@ -672,12 +677,12 @@ fun executiveTrend(income: Double, expense: Double, net: Double): List<Double> {
 
 fun QuickRange.homeLabel(): String {
     return when (this) {
-        QuickRange.All -> "Todo el historico"
-        QuickRange.Last30Days -> "Ultimos 30 dias"
+        QuickRange.All -> "Todo el histórico"
+        QuickRange.Last30Days -> "Últimos 30 días"
         QuickRange.LastMonth -> "Mes pasado"
         QuickRange.ThisQuarter -> "Trimestre actual"
-        QuickRange.ThisYear -> "Anio actual"
-        QuickRange.LastYear -> "Anio pasado"
+        QuickRange.ThisYear -> "Año actual"
+        QuickRange.LastYear -> "Año pasado"
         QuickRange.ThisMonth -> "Mes actual"
     }
 }
@@ -716,21 +721,61 @@ fun HomeHealthCard(dashboard: DashboardSummary?, state: ContaUiState, modifier: 
         score >= 45.0 -> ContaWarning
         else -> ContaDanger
     }
+    val animatedSweep by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = (score / 100.0).toFloat() * 270f,
+        animationSpec = androidx.compose.animation.core.tween(600),
+        label = "home-health-gauge"
+    )
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.lg),
+        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.accentBorder(color),
+        shape = RoundedCornerShape(ContaRadius.xl),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text(stringResource(R.string.home_salud_financiera), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                    Text(stringResource(R.string.home_pendientes_avisos, pendingMovements, urgentDebt), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Row(
+            Modifier.fillMaxWidth().padding(ContaSpacing.lg),
+            horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(62.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(62.dp)) {
+                    val stroke = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                    val pad = stroke.width / 2f
+                    val arcSize = Size(size.width - stroke.width, size.height - stroke.width)
+                    drawArc(
+                        color = color.copy(alpha = 0.16f),
+                        startAngle = 135f,
+                        sweepAngle = 270f,
+                        useCenter = false,
+                        topLeft = androidx.compose.ui.geometry.Offset(pad, pad),
+                        size = arcSize,
+                        style = stroke
+                    )
+                    drawArc(
+                        color = color,
+                        startAngle = 135f,
+                        sweepAngle = animatedSweep,
+                        useCenter = false,
+                        topLeft = androidx.compose.ui.geometry.Offset(pad, pad),
+                        size = arcSize,
+                        style = stroke
+                    )
                 }
-                StatusChip(percent(score), color)
+                Text(
+                    "${score.toInt()}",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Black
+                )
             }
-            ProgressBar(progress = score / 100.0, color = color)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.home_salud_financiera), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    StatusChip(percent(score), color)
+                }
+                Text(stringResource(R.string.home_pendientes_avisos, pendingMovements, urgentDebt), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                ProgressBar(progress = score / 100.0, color = color)
+            }
         }
     }
 }
@@ -746,15 +791,15 @@ fun HomeAttentionSection(state: ContaUiState, isTablet: Boolean, modifier: Modif
     }
 
     val alerts = buildList<@Composable (Modifier) -> Unit> {
-        if (pendingMovements > 0) add { m -> AttentionCard(stringResource(R.string.home_movimientos_pendientes), pendingMovements.toString(), "Revisa clasificacion y estado", ContaWarning, m, onClick = { onNavigate(Tab.Movements) }) }
-        if (urgentDebt > 0) add { m -> AttentionCard(stringResource(R.string.home_deudas_con_aviso), urgentDebt.toString(), "Vencidas o proximas a pago", ContaDanger, m, onClick = { onNavigate(Tab.Debt) }) }
-        if (upcomingInsurance > 0) add { m -> AttentionCard(stringResource(R.string.home_seguros_proximos), upcomingInsurance.toString(), "Renovaciones a 30 dias", ContaTeal, m, onClick = { onNavigate(Tab.Insurance) }) }
+        if (pendingMovements > 0) add { m -> AttentionCard(stringResource(R.string.home_movimientos_pendientes), pendingMovements.toString(), "Revisa clasificación y estado", ContaWarning, m, onClick = { onNavigate(Tab.Movements) }) }
+        if (urgentDebt > 0) add { m -> AttentionCard(stringResource(R.string.home_deudas_con_aviso), urgentDebt.toString(), "Vencidas o próximas a pago", ContaDanger, m, onClick = { onNavigate(Tab.Debt) }) }
+        if (upcomingInsurance > 0) add { m -> AttentionCard(stringResource(R.string.home_seguros_proximos), upcomingInsurance.toString(), "Renovaciones a 30 días", ContaTeal, m, onClick = { onNavigate(Tab.Insurance) }) }
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
-        SectionHeader(stringResource(R.string.home_requiere_atencion), if (alerts.isEmpty()) "todo al dia" else "${alerts.size} avisos")
+        SectionHeader(stringResource(R.string.home_requiere_atencion), if (alerts.isEmpty()) "✨ al día" else "${alerts.size} avisos")
         if (alerts.isEmpty()) {
-            AttentionCard("Sin avisos", "OK", "No hay movimientos pendientes, deudas con aviso ni seguros proximos", ContaTeal)
+            AttentionCard("Sin avisos", "✨ OK", "No hay movimientos pendientes, deudas con aviso ni seguros próximos", ContaTeal)
         } else if (isTablet) {
             Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md), modifier = Modifier.fillMaxWidth()) {
                 alerts.forEach { alert -> alert(Modifier.weight(1f)) }

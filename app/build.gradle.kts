@@ -22,7 +22,7 @@ fun signingProp(name: String): String? =
 
 // Versión semántica: fix -> patch, mejora -> minor, cambio incompatible -> major.
 val appVersionMajor = 0
-val appVersionMinor = 38
+val appVersionMinor = 39
 val appVersionPatch = 0
 val appVersionName = "$appVersionMajor.$appVersionMinor.$appVersionPatch"
 

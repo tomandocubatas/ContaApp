@@ -89,9 +89,11 @@ fun LoginScreen(
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
     var twoFactorCode by remember { mutableStateOf("") }
     var showServerDialog by remember { mutableStateOf(false) }
     val waitingForTwoFactor = state.pendingTwoFactorToken != null
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     Box(modifier = Modifier.fillMaxSize()) {
         AuthBackdrop()
@@ -132,6 +134,7 @@ fun LoginScreen(
                         onValueChange = { email = it },
                         label = { Text(stringResource(R.string.auths_email)) },
                         singleLine = true,
+                        shape = RoundedCornerShape(ContaRadius.lg),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -139,7 +142,13 @@ fun LoginScreen(
                         onValueChange = { password = it },
                         label = { Text(stringResource(R.string.auths_password)) },
                         singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        shape = RoundedCornerShape(ContaRadius.lg),
+                        visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { showPassword = !showPassword }) {
+                                Text(if (showPassword) "🙈" else "👁️", style = MaterialTheme.typography.bodyLarge)
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (waitingForTwoFactor) {
@@ -148,11 +157,13 @@ fun LoginScreen(
                             onValueChange = { twoFactorCode = it.filter(Char::isDigit).take(6) },
                             label = { Text(stringResource(R.string.auths_codigo_2fa)) },
                             singleLine = true,
+                            shape = RoundedCornerShape(ContaRadius.lg),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
                     Button(
                         onClick = {
+                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                             if (waitingForTwoFactor) {
                                 onVerifyTwoFactor(twoFactorCode)
                             } else {

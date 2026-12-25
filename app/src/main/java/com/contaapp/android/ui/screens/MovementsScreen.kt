@@ -438,14 +438,14 @@ fun MovementQuickActions(
         horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        item { FilterButton(stringResource(R.string.movements_pendientes), pendingActive, onPending) }
-        item { FilterButton(stringResource(R.string.movements_gastos_mes), monthExpensesActive, onMonthExpenses) }
-        item { FilterButton(stringResource(R.string.movements_ingresos_mes), monthIncomeActive, onMonthIncome) }
-        item { FilterButton(stringResource(R.string.movements_vinculados), onlyLinked, onOnlyLinked) }
-        item { FilterButton(stringResource(R.string.movements_duplicados), onlyDuplicates, onOnlyDuplicates) }
-        item { FilterButton(stringResource(R.string.movements_guardar_actual), false, onSaveFilter) }
+        item { FilterButton("⏳ " + stringResource(R.string.movements_pendientes), pendingActive, onPending) }
+        item { FilterButton("↓ " + stringResource(R.string.movements_gastos_mes), monthExpensesActive, onMonthExpenses) }
+        item { FilterButton("↑ " + stringResource(R.string.movements_ingresos_mes), monthIncomeActive, onMonthIncome) }
+        item { FilterButton("🔗 " + stringResource(R.string.movements_vinculados), onlyLinked, onOnlyLinked) }
+        item { FilterButton("⚠️ " + stringResource(R.string.movements_duplicados), onlyDuplicates, onOnlyDuplicates) }
+        item { FilterButton("💾 " + stringResource(R.string.movements_guardar_actual), false, onSaveFilter) }
         if (hasSavedFilter) {
-            item { FilterButton(stringResource(R.string.movements_restaurar), true, onRestoreFilter) }
+            item { FilterButton("✨ " + stringResource(R.string.movements_restaurar), true, onRestoreFilter) }
         }
     }
 }
