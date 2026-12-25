@@ -168,13 +168,17 @@ private fun BudgetSummaryCard(
         else -> ContaIncome
     }
     val remaining = budget.totalBudgeted - budget.totalSpent
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(),
         border = ContaCardDefaults.border(),
         shape = RoundedCornerShape(ContaRadius.xl),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle)
+        modifier = Modifier.fillMaxWidth().clickable {
+            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+            onToggle()
+        }
     ) {
         Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -188,7 +192,17 @@ private fun BudgetSummaryCard(
                     ).joinToString(" · ")
                     Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                StatusChip(percent(pct), accent)
+                Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    StatusChip(percent(pct), accent)
+                    if (budget.categories.isNotEmpty()) {
+                        Text(
+                            if (expanded) "▾" else "▸",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
             ProgressBar(progress = (pct / 100.0).coerceIn(0.0, 1.0), color = accent)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -205,6 +219,7 @@ private fun BudgetSummaryCard(
                 )
             }
             if (expanded && budget.categories.isNotEmpty()) {
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
                 Column(
                     modifier = Modifier.padding(top = ContaSpacing.xs),
                     verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
@@ -217,7 +232,8 @@ private fun BudgetSummaryCard(
                 Text(
                     "Toca para ver ${budget.categories.size} categorías",
                     color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelSmall
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }

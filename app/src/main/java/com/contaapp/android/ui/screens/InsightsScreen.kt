@@ -3,12 +3,14 @@ package com.contaapp.android.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -188,32 +191,104 @@ private fun FinancialHealthCard(health: FinancialHealthSummary) {
         "poor" -> "Atención"
         else -> "En cálculo"
     }
+    val animatedSweep by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = (score.coerceIn(0.0, 100.0) / 100.0).toFloat() * 270f,
+        animationSpec = androidx.compose.animation.core.tween(650),
+        label = "health-gauge"
+    )
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(),
-        border = ContaCardDefaults.accentBorder(MaterialTheme.colorScheme.primary),
+        border = ContaCardDefaults.accentBorder(accent),
         shape = RoundedCornerShape(ContaRadius.xl),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Salud financiera", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                StatusChip("$levelLabel · ${score.toInt()}/100", accent)
-            }
-            ProgressBar(progress = (score / 100.0).coerceIn(0.0, 1.0), color = accent)
-            health.factors.forEach { factor ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(factor.name, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(86.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.foundation.Canvas(Modifier.size(86.dp)) {
+                        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = 9.dp.toPx(),
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round
+                        )
+                        val pad = stroke.width / 2f
+                        val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke.width, size.height - stroke.width)
+                        drawArc(
+                            color = accent.copy(alpha = 0.16f),
+                            startAngle = 135f,
+                            sweepAngle = 270f,
+                            useCenter = false,
+                            topLeft = androidx.compose.ui.geometry.Offset(pad, pad),
+                            size = arcSize,
+                            style = stroke
+                        )
+                        drawArc(
+                            color = accent,
+                            startAngle = 135f,
+                            sweepAngle = animatedSweep,
+                            useCenter = false,
+                            topLeft = androidx.compose.ui.geometry.Offset(pad, pad),
+                            size = arcSize,
+                            style = stroke
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            "${score.toInt()}",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Black
+                        )
+                        Text(
+                            "/100",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Salud financiera", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    StatusChip(levelLabel, accent)
                     Text(
-                        factor.score?.let { "${it.toInt()}/100" } ?: factor.detail.orEmpty(),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold
+                        "${health.factors.size} factores evaluados",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall
                     )
                 }
             }
+            if (health.factors.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
+                    health.factors.forEachIndexed { idx, factor ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(factor.name, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                factor.score?.let { "${it.toInt()}/100" } ?: factor.detail.orEmpty(),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (idx < health.factors.lastIndex) {
+                            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+                        }
+                    }
+                }
+            }
             health.recommendations.take(3).forEach { rec ->
-                Text("• $rec", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(accent.copy(alpha = 0.07f), RoundedCornerShape(ContaRadius.md))
+                        .padding(horizontal = ContaSpacing.sm, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs)
+                ) {
+                    Text("💡", style = MaterialTheme.typography.labelSmall)
+                    Text(rec, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }
@@ -230,16 +305,27 @@ private fun InsightSignalCard(signal: InsightSignal) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(),
         border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.md),
+        shape = RoundedCornerShape(ContaRadius.lg),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(signal.title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                StatusChip(signal.severity, accent)
-            }
-            if (signal.detail.isNotBlank()) {
-                Text(signal.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Row(
+            Modifier.fillMaxWidth().padding(ContaSpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .size(width = 4.dp, height = 38.dp)
+                    .background(accent, RoundedCornerShape(50))
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(signal.title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    StatusChip(signal.severity, accent)
+                }
+                if (signal.detail.isNotBlank()) {
+                    Text(signal.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }
@@ -251,14 +337,26 @@ private fun SubscriptionRow(sub: InsightSubscription, currency: String, hidden: 
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(),
         border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.md),
+        shape = RoundedCornerShape(ContaRadius.lg),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             Modifier.fillMaxWidth().padding(ContaSpacing.md),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .size(42.dp)
+                    .background(ExecutiveBlue.copy(alpha = 0.14f), androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    sub.name.trim().take(1).uppercase().ifBlank { "S" },
+                    color = ExecutiveBlue,
+                    fontWeight = FontWeight.Black
+                )
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(sub.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val detail = listOfNotNull(
