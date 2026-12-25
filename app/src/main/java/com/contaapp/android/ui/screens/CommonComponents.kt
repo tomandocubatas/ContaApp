@@ -10,6 +10,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.Crossfade
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -720,37 +722,58 @@ fun PremiumPeriodSelector(
 ) {
     var open by remember { mutableStateOf(false) }
     val dates = selected.toDates()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.xl),
+        elevation = ContaCardDefaults.elevation(),
+        border = ContaCardDefaults.border(),
+        shape = RoundedCornerShape(50),
         modifier = modifier
             .fillMaxWidth()
             .semantics { contentDescription = "Selector de periodo ${selected.homeLabel()}" }
-            .clickable { open = true }
+            .clickable {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                open = true
+            }
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(ContaSpacing.md),
-            horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md),
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ContaSpacing.md, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(42.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.md)),
+                Modifier
+                    .size(32.dp)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(painterResource(R.drawable.ic_chart), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
+                Icon(
+                    painterResource(R.drawable.ic_calendar),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    dates?.let { "${selected.homeLabel()} · ${it.first} / ${it.second}" } ?: detail,
+                    selected.homeLabel(),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    dates?.let { "${it.first} → ${it.second}" } ?: detail,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 3,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            StatusChip(stringResource(R.string.commoncomponents_cambiar), MaterialTheme.colorScheme.primary)
+            StatusChip(stringResource(R.string.commoncomponents_cambiar) + " ▾", MaterialTheme.colorScheme.primary)
         }
     }
 
@@ -1352,36 +1375,37 @@ fun ActiveFilterBar(
     modifier: Modifier = Modifier
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = ContaCardDefaults.elevation(),
+        border = ContaCardDefaults.border(),
         shape = RoundedCornerShape(ContaRadius.xl),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = ContaSpacing.md, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    Modifier.size(40.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(ContaRadius.md)),
+                    Modifier.size(34.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(painterResource(R.drawable.ic_settings), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    Icon(painterResource(R.drawable.ic_settings), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
-                    Text(stringResource(R.string.commoncomponents_vista_filtrada), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
+                Column(Modifier.weight(1f)) {
                     Text(
-                        if (filters.isEmpty()) "Todos los datos" else if (filters.size == 1) "1 filtro activo" else "${filters.size} filtros activos",
+                        if (filters.isEmpty()) "Sin filtros activos" else if (filters.size == 1) "1 filtro activo" else "${filters.size} filtros activos",
                         color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
                     )
                 }
                 Button(
                     onClick = onOpenFilters,
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    contentPadding = PaddingValues(horizontal = ContaSpacing.lg, vertical = ContaSpacing.sm)
+                    contentPadding = PaddingValues(horizontal = ContaSpacing.md, vertical = 6.dp)
                 ) {
                     Text(
                         if (filters.isEmpty()) "Filtrar" else "Filtrar · ${filters.size}",
@@ -1393,7 +1417,7 @@ fun ActiveFilterBar(
             }
             if (filters.isNotEmpty()) {
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs),
                     verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1401,13 +1425,14 @@ fun ActiveFilterBar(
                         InputChip(
                             selected = true,
                             onClick = filter.onRemove,
-                            label = { Text(filter.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            shape = RoundedCornerShape(50),
+                            label = { Text(filter.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             trailingIcon = {
-                                Icon(Icons.Default.Close, contentDescription = "Quitar filtro ${filter.label}", modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Close, contentDescription = "Quitar filtro ${filter.label}", modifier = Modifier.size(15.dp))
                             }
                         )
                     }
-                    TextButton(onClick = onClearAll) { Text("Limpiar todo") }
+                    TextButton(onClick = onClearAll) { Text("Limpiar todo", style = MaterialTheme.typography.labelMedium) }
                 }
             }
         }
@@ -1452,7 +1477,7 @@ enum class SyncPhase { Idle, Syncing, Done }
 fun Modifier.syncingDim(active: Boolean): Modifier =
     if (active) this.alpha(0.55f).shimmer() else this
 
-/** Fase visible de la sincronización: aguanta al menos 1,2 s aunque la API conteste antes y muestra "Actualizado" 1,5 s. */
+/** Fase visible de la sincronización: muestra al menos 750 ms y confirma brevemente 950 ms. */
 @Composable
 fun rememberSyncPhase(loading: Boolean): SyncPhase {
     var phase by remember { mutableStateOf(SyncPhase.Idle) }
@@ -1462,47 +1487,74 @@ fun rememberSyncPhase(loading: Boolean): SyncPhase {
             startedAt = System.currentTimeMillis()
             phase = SyncPhase.Syncing
         } else if (phase == SyncPhase.Syncing) {
-            kotlinx.coroutines.delay((1200L - (System.currentTimeMillis() - startedAt)).coerceAtLeast(0L))
+            kotlinx.coroutines.delay((750L - (System.currentTimeMillis() - startedAt)).coerceAtLeast(0L))
             phase = SyncPhase.Done
-            kotlinx.coroutines.delay(1500L)
+            kotlinx.coroutines.delay(950L)
             phase = SyncPhase.Idle
         }
     }
     return phase
 }
 
-/** Cápsula flotante que anuncia cuándo empieza y termina la sincronización. */
+/** Píldora flotante minimalista estilo Dynamic Island: icono giratorio suave al sincronizar y check esmeralda al finalizar. */
 @Composable
 fun SyncCapsule(phase: SyncPhase, modifier: Modifier = Modifier) {
+    val rotation by rememberInfiniteTransition(label = "sync-spin").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
+        label = "sync-angle"
+    )
     androidx.compose.animation.AnimatedVisibility(
         visible = phase != SyncPhase.Idle,
         modifier = modifier,
-        enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
-        exit = androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut()
+        enter = androidx.compose.animation.slideInVertically { -it / 2 } + androidx.compose.animation.fadeIn(tween(180)),
+        exit = androidx.compose.animation.slideOutVertically { -it / 2 } + androidx.compose.animation.fadeOut(tween(220))
     ) {
         val shape = RoundedCornerShape(50)
         val done = phase == SyncPhase.Done
-        val container = if (done) LocalContaPalette.current.income else MaterialTheme.colorScheme.primary
-        val content = if (done) Color(0xFF04210F) else MaterialTheme.colorScheme.onPrimary
+        val accent = if (done) Color(0xFF2EE8B6) else Color(0xFF74B9FF)
         Row(
             Modifier
-                .padding(top = ContaSpacing.md)
-                .shadow(16.dp, shape)
-                .background(container, shape)
-                .padding(horizontal = 28.dp, vertical = 16.dp)
+                .padding(top = ContaSpacing.sm)
+                .shadow(10.dp, shape)
+                .background(Color(0xEE0A1626), shape)
+                .border(1.dp, accent.copy(alpha = 0.45f), shape)
+                .padding(start = 8.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
                 .semantics(mergeDescendants = true) { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
-            horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (done) {
-                Icon(Icons.Filled.Check, contentDescription = null, tint = content, modifier = Modifier.size(28.dp))
-                Text("Actualizado", color = content, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Sincronizando…", color = content, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-                    ThinProgressBar(Modifier.width(180.dp), color = content, trackColor = content.copy(alpha = 0.25f))
+            Box(
+                Modifier
+                    .size(22.dp)
+                    .background(accent.copy(alpha = 0.20f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (done) {
+                    Icon(
+                        Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(14.dp)
+                    )
+                } else {
+                    Icon(
+                        painterResource(R.drawable.ic_refresh),
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier
+                            .size(13.dp)
+                            .graphicsLayer { rotationZ = rotation }
+                    )
                 }
             }
+            Text(
+                if (done) "✨ Al día" else "Sincronizando…",
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }

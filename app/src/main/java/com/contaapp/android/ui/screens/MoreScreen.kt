@@ -108,29 +108,42 @@ fun MoreScreen(
 
 @Composable
 fun MoreExecutiveCard(balance: String, pending: Int, alerts: Int, cacheTtlMinutes: Int) {
+    val heroBrush = Brush.linearGradient(
+        listOf(Color(0xFF06312E), Color(0xFF0A203A), Color(0xFF0C1524))
+    )
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.xl),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1FD6A8).copy(alpha = 0.36f)),
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(heroBrush, RoundedCornerShape(24.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
+        ) {
             Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(52.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.lg)),
+                    Modifier
+                        .size(52.dp)
+                        .background(Color(0xFF1FD6A8).copy(alpha = 0.16f), RoundedCornerShape(ContaRadius.lg))
+                        .border(1.dp, Color(0xFF1FD6A8).copy(alpha = 0.36f), RoundedCornerShape(ContaRadius.lg)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(painterResource(R.drawable.ic_brand_mark), contentDescription = null, tint = androidx.compose.ui.graphics.Color.Unspecified, modifier = Modifier.size(42.dp))
+                    Icon(painterResource(R.drawable.ic_brand_mark), contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(40.dp))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(stringResource(R.string.more_contaapp_executive), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black)
-                    Text(stringResource(R.string.more_vista_financiera_protegida_y_cachead), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.more_contaapp_executive), color = Color.White, fontWeight = FontWeight.Black)
+                    Text(stringResource(R.string.more_vista_financiera_protegida_y_cachead), color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.bodySmall)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.more_balance), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.more_balance).uppercase(), color = Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.labelSmall)
                     Text(
                         balance,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = Color(0xFF2EE8B6),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
                         maxLines = 1,
@@ -139,9 +152,9 @@ fun MoreExecutiveCard(balance: String, pending: Int, alerts: Int, cacheTtlMinute
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                MoreCompactMetric(stringResource(R.string.more_pendientes), pending.toString(), Modifier.weight(1f))
-                MoreCompactMetric(stringResource(R.string.more_avisos), alerts.toString(), Modifier.weight(1f))
-                MoreCompactMetric(stringResource(R.string.more_cache), ttlLabel(cacheTtlMinutes), Modifier.weight(1f))
+                DarkMiniMetric(stringResource(R.string.more_pendientes), pending.toString(), Color(0xFFFBBF24), Modifier.weight(1f))
+                DarkMiniMetric(stringResource(R.string.more_avisos), alerts.toString(), Color(0xFFFF8A80), Modifier.weight(1f))
+                DarkMiniMetric(stringResource(R.string.more_cache), ttlLabel(cacheTtlMinutes), Color(0xFF74B9FF), Modifier.weight(1f))
             }
         }
     }

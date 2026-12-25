@@ -120,6 +120,33 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
         ) {
             item {
+                val hour = remember { java.time.LocalTime.now().hour }
+                val greeting = when (hour) {
+                    in 6..12 -> "☀️ Buenos días"
+                    in 13..19 -> "🌤️ Buenas tardes"
+                    else -> "🌙 Buenas noches"
+                }
+                val firstName = state.userName.trim().substringBefore(" ").takeIf { it.isNotBlank() }
+                val dateLabel = remember {
+                    LocalDate.now()
+                        .format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", java.util.Locale("es", "ES")))
+                        .replaceFirstChar { it.uppercase() }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        if (firstName != null) "$greeting, $firstName" else greeting,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        dateLabel,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+            item {
                 PremiumPeriodSelector(
                     selected = period,
                     onSelected = {
