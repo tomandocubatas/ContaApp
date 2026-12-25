@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -490,12 +491,12 @@ fun WalletMovementRow(
         ) {
             Box(
                 Modifier
-                    .size(44.dp)
+                    .size(46.dp)
                     .background(
-                        Brush.linearGradient(listOf(accent.copy(alpha = 0.18f), accent.copy(alpha = 0.08f))),
-                        RoundedCornerShape(ContaRadius.md)
+                        Brush.linearGradient(listOf(accent.copy(alpha = 0.24f), accent.copy(alpha = 0.10f))),
+                        CircleShape
                     )
-                    .border(0.8.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(ContaRadius.md)),
+                    .border(1.dp, accent.copy(alpha = 0.36f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(painterResource(categoryIcon(category, movement)), contentDescription = null, tint = accent, modifier = Modifier.size(21.dp))
@@ -520,7 +521,11 @@ fun WalletMovementRow(
                 }
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
-                Text(signedMoney(movement.amount, hidden, currency), color = amountColor, style = MaterialTheme.typography.amountSmall, fontWeight = FontWeight.Black)
+                if (movement.amount > 0.0) {
+                    StatusChip(signedMoney(movement.amount, hidden, currency), ContaIncome)
+                } else {
+                    Text(signedMoney(movement.amount, hidden, currency), color = amountColor, style = MaterialTheme.typography.amountSmall, fontWeight = FontWeight.Black)
+                }
                 if (!movement.reviewed) {
                     StatusChip(stringResource(R.string.movements_pend), ContaWarning)
                 }
@@ -781,25 +786,56 @@ enum class QuickRange {
 @Composable
 fun MovementsInsightCard(totals: List<MovementTotal>, hidden: Boolean) {
     val rows = totals.ifEmpty { listOf(MovementTotal("EUR", 0, 0.0, 0.0, 0.0)) }
+    val heroBrush = Brush.linearGradient(
+        colors = listOf(Color(0xFF07312E), Color(0xFF0B213A), Color(0xFF0C1729))
+    )
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = ContaCardDefaults.elevation(),
-        border = ContaCardDefaults.accentBorder(MaterialTheme.colorScheme.primary),
-        shape = RoundedCornerShape(ContaRadius.xl),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1FD6A8).copy(alpha = 0.34f)),
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(heroBrush, RoundedCornerShape(24.dp))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
+        ) {
             rows.forEach { total ->
+                val flowTotal = (total.income + total.expense).coerceAtLeast(1.0)
+                val incomeRatio = (total.income / flowTotal).toFloat().coerceIn(0.05f, 0.95f)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.movements_resultado_visible) + " · " + total.currency, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                        Text(money(total.net, hidden, total.currency), color = if (total.net >= 0.0) ContaIncome else ContaDanger, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                        Text(
+                            (stringResource(R.string.movements_resultado_visible) + " · " + total.currency).uppercase(),
+                            color = Color.White.copy(alpha = 0.68f),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            signedMoney(total.net, hidden, total.currency),
+                            color = if (total.net >= 0.0) Color(0xFF2EE8B6) else Color(0xFFFF8A80),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Black
+                        )
                     }
-                    StatusChip(stringResource(R.string.movements_mov, total.count), ExecutiveBlue)
+                    StatusChip(stringResource(R.string.movements_mov, total.count), Color(0xFF74B9FF))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
-                    PulseLine(stringResource(R.string.movements_ingresos), money(total.income, hidden, total.currency), ContaIncome, Modifier.weight(1f))
-                    PulseLine(stringResource(R.string.movements_gastos), money(total.expense, hidden, total.currency), ContaExpense, Modifier.weight(1f))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(50)),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Box(Modifier.weight(incomeRatio).height(8.dp).background(Color(0xFF2EE8B6), RoundedCornerShape(50)))
+                    Box(Modifier.weight((1f - incomeRatio).coerceAtLeast(0.05f)).height(8.dp).background(Color(0xFFFF8A80), RoundedCornerShape(50)))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                    DarkMiniMetric("↑ " + stringResource(R.string.movements_ingresos), money(total.income, hidden, total.currency), Color(0xFF2EE8B6), Modifier.weight(1f))
+                    DarkMiniMetric("↓ " + stringResource(R.string.movements_gastos), money(total.expense, hidden, total.currency), Color(0xFFFF8A80), Modifier.weight(1f))
                 }
             }
         }

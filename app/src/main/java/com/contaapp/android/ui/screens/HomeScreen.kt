@@ -10,7 +10,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -405,42 +407,110 @@ fun HomePeriodCombo(period: QuickRange, onPeriod: (QuickRange) -> Unit) {
 
 @Composable
 fun HomeHeroDashboard(dashboard: DashboardSummary, hidden: Boolean) {
-    val netColor = if (dashboard.net >= 0.0) ContaIncome else ContaDanger
-    val colors = MaterialTheme.colorScheme
+    val netColor = if (dashboard.net >= 0.0) Color(0xFF2EE8B6) else Color(0xFFFF8A80)
     val heroBrush = Brush.linearGradient(
         colors = listOf(
-            colors.primaryContainer,
-            colors.secondaryContainer,
-            colors.surface
+            Color(0xFF063430),
+            Color(0xFF0A223D),
+            Color(0xFF0D172B)
         )
     )
-    val heroText = colors.onSurface
-    val heroMuted = colors.onSurfaceVariant
+    val totalFlow = (dashboard.income + dashboard.expense).coerceAtLeast(1.0)
+    val incomeRatio = (dashboard.income / totalFlow).toFloat().coerceIn(0.05f, 0.95f)
+
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        shape = RoundedCornerShape(ContaRadius.xxl),
-        border = androidx.compose.foundation.BorderStroke(1.dp, colors.primary.copy(alpha = 0.28f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = RoundedCornerShape(26.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2EE8B6).copy(alpha = 0.35f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(
+        Box(
             Modifier
-                .background(heroBrush, RoundedCornerShape(ContaRadius.xxl))
-                .padding(ContaSpacing.xl),
-            verticalArrangement = Arrangement.spacedBy(ContaSpacing.lg)
+                .fillMaxWidth()
+                .background(heroBrush, RoundedCornerShape(26.dp))
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
-                    Text(stringResource(R.string.home_balance_disponible), color = heroMuted, style = MaterialTheme.typography.labelLarge)
-                    Text(money(dashboard.totalBalance, hidden), color = heroText, style = MaterialTheme.typography.amountHero, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(R.string.home_resumen_ejecutivo_del_periodo_actual), color = heroMuted, style = MaterialTheme.typography.bodySmall)
-                }
-                StatusChip(if (dashboard.net >= 0.0) "Positivo" else "Atención", if (dashboard.net >= 0.0) ContaIncome else ContaWarning)
+            Canvas(Modifier.matchParentSize()) {
+                drawCircle(
+                    color = Color(0xFF1FD6A8).copy(alpha = 0.14f),
+                    radius = size.minDimension * 0.72f,
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.95f, size.height * 0.05f)
+                )
+                drawCircle(
+                    color = Color(0xFF4F8BFF).copy(alpha = 0.12f),
+                    radius = size.minDimension * 0.55f,
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.05f, size.height * 0.98f)
+                )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                LightHeroMiniMetric(stringResource(R.string.home_neto), signedMoney(dashboard.net, hidden), netColor, Modifier.weight(1f))
-                LightHeroMiniMetric(stringResource(R.string.home_revisado), percent(dashboard.reviewedPct), ExecutiveBlue, Modifier.weight(1f))
-                LightHeroMiniMetric(stringResource(R.string.home_categ), percent(dashboard.categorizedPct), ContaWarning, Modifier.weight(1f))
+            Column(
+                Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            stringResource(R.string.home_balance_disponible).uppercase(),
+                            color = Color.White.copy(alpha = 0.68f),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            money(dashboard.totalBalance, hidden),
+                            color = Color.White,
+                            style = MaterialTheme.typography.amountHero,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    StatusChip(
+                        signedMoney(dashboard.net, hidden),
+                        netColor
+                    )
+                }
+
+                // Barra proporcional Ingresos vs Gastos
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(
+                            "↑ ${money(dashboard.income, hidden)}",
+                            color = Color(0xFF2EE8B6),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "↓ ${money(dashboard.expense, hidden)}",
+                            color = Color(0xFFFF8A80),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(50)),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Box(
+                            Modifier
+                                .weight(incomeRatio)
+                                .height(10.dp)
+                                .background(Color(0xFF2EE8B6), RoundedCornerShape(50))
+                        )
+                        Box(
+                            Modifier
+                                .weight((1f - incomeRatio).coerceAtLeast(0.05f))
+                                .height(10.dp)
+                                .background(Color(0xFFFF8A80), RoundedCornerShape(50))
+                        )
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                    HeroMiniMetric(stringResource(R.string.home_neto), signedMoney(dashboard.net, hidden), netColor, Modifier.weight(1f))
+                    HeroMiniMetric(stringResource(R.string.home_revisado), percent(dashboard.reviewedPct), Color(0xFF74B9FF), Modifier.weight(1f))
+                    HeroMiniMetric(stringResource(R.string.home_categ), percent(dashboard.categorizedPct), Color(0xFFFBBF24), Modifier.weight(1f))
+                }
             }
         }
     }
@@ -664,15 +734,55 @@ fun HomeAttentionSection(state: ContaUiState, isTablet: Boolean, modifier: Modif
 /** Atajos a las pantallas de uso más frecuente, bajo el resumen. */
 @Composable
 fun HomeShortcuts(onNavigate: (Tab) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-        listOf(Tab.Movements to "Movimientos", Tab.Accounts to "Cuentas", Tab.Agenda to "Agenda", Tab.Charts to "Graficas").forEach { (tab, label) ->
-            OutlinedButton(
-                onClick = { onNavigate(tab) },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                shape = RoundedCornerShape(50),
-                contentPadding = PaddingValues(horizontal = ContaSpacing.xs)
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val actions = listOf(
+        Triple(Tab.Budgets, "Presupuestos", Color(0xFF1FD6A8)),
+        Triple(Tab.Savings, "Ahorro", Color(0xFF38BDF8)),
+        Triple(Tab.Insights, "Análisis", Color(0xFFA78BFA)),
+        Triple(Tab.Agenda, "Agenda", Color(0xFFFBBF24))
+    )
+    Row(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = ContaSpacing.xs)
+    ) {
+        actions.forEach { (tab, label, accent) ->
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        onNavigate(tab)
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .background(
+                            Brush.linearGradient(listOf(accent.copy(alpha = 0.24f), accent.copy(alpha = 0.10f))),
+                            CircleShape
+                        )
+                        .border(1.dp, accent.copy(alpha = 0.42f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painterResource(tab.iconRes),
+                        contentDescription = label,
+                        tint = accent,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Text(
+                    label,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

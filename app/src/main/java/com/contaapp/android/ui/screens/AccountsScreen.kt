@@ -220,20 +220,33 @@ fun BankAccountsCard(
     onClick: (BankAccountBalance) -> Unit
 ) {
     val total = accounts.sumOf { it.balance }
+    val accent = if (total >= 0.0) ContaTeal else ContaDanger
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.lg),
+        elevation = ContaCardDefaults.elevation(),
+        border = ContaCardDefaults.accentBorder(accent),
+        shape = RoundedCornerShape(22.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(listOf(accent.copy(alpha = 0.10f), Color.Transparent)),
+                    RoundedCornerShape(22.dp)
+                )
+                .padding(ContaSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+        ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.weight(1f)) {
                     Box(
-                        Modifier.size(38.dp).background(ContaTeal.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.md)),
+                        Modifier
+                            .size(42.dp)
+                            .background(accent.copy(alpha = 0.18f), RoundedCornerShape(ContaRadius.md)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(painterResource(R.drawable.ic_bank), contentDescription = null, tint = ContaTeal, modifier = Modifier.size(21.dp))
+                        Icon(painterResource(R.drawable.ic_bank), contentDescription = null, tint = accent, modifier = Modifier.size(21.dp))
                     }
                     Column {
                         Text(bank, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -244,15 +257,24 @@ fun BankAccountsCard(
             }
             accounts.forEach { account ->
                 Row(
-                    Modifier.fillMaxWidth().clickable { onClick(account) }.padding(vertical = ContaSpacing.xs),
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), RoundedCornerShape(ContaRadius.md))
+                        .clickable { onClick(account) }
+                        .padding(horizontal = ContaSpacing.md, vertical = ContaSpacing.sm),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(account.accountName.ifBlank { "Cuenta" }, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(account.currency, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(account.currency, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                     }
-                    Text(money(account.balance, hidden), color = if (account.balance >= 0.0) MaterialTheme.colorScheme.onSurface else ContaDanger, fontWeight = FontWeight.Bold)
+                    Text(
+                        money(account.balance, hidden, account.currency),
+                        color = if (account.balance >= 0.0) MaterialTheme.colorScheme.onSurface else ContaDanger,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black
+                    )
                 }
             }
         }

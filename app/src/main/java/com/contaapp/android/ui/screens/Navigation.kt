@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -351,17 +352,27 @@ fun AppTopBar(
                     Icon(painterResource(R.drawable.ic_brand_mark), contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(30.dp))
                 }
                 Column {
-                    Text(selectedTab.label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
-                    Text(
-                        listOfNotNull(
-                            userName.ifBlank { "Vista segura" },
-                            lastUpdatedLabel?.takeIf { it.isNotBlank() }
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Text(selectedTab.label, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.headlineSmall)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier
+                                .size(7.dp)
+                                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                        )
+                        Text(
+                            listOfNotNull(
+                                userName.ifBlank { "Vista segura" },
+                                lastUpdatedLabel?.takeIf { it.isNotBlank() }
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
             }
@@ -372,15 +383,15 @@ fun AppTopBar(
             Box(
                 modifier = Modifier
                     .padding(end = ContaSpacing.xs)
-                    .size(38.dp)
+                    .size(40.dp)
                     .background(
-                        if (notificationsActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
-                        RoundedCornerShape(ContaRadius.md)
+                        if (notificationsActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surface,
+                        CircleShape
                     )
                     .border(
-                        0.8.dp,
-                        if (notificationsActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                        RoundedCornerShape(ContaRadius.md)
+                        1.dp,
+                        if (notificationsActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.42f),
+                        CircleShape
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -432,15 +443,15 @@ fun HeaderIconButton(
     Box(
         modifier = Modifier
             .padding(end = ContaSpacing.xs)
-            .size(38.dp)
+            .size(40.dp)
             .background(
-                if (highlighted) tint.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
-                RoundedCornerShape(ContaRadius.md)
+                if (highlighted) tint.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surface,
+                CircleShape
             )
             .border(
-                0.8.dp,
-                if (highlighted) tint.copy(alpha = 0.42f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                RoundedCornerShape(ContaRadius.md)
+                1.dp,
+                if (highlighted) tint.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.42f),
+                CircleShape
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -501,37 +512,71 @@ fun ContaNavigationRail(selectedTab: Tab, onSelected: (Tab) -> Unit) {
     }
 }
 
-/** Barra inferior de Material: 4 destinos principales y «Mas»; «Mas» queda marcado cuando el destino actual está dentro de él. */
+/** Floating Pill Navigation Dock estilo app fintech moderna. */
 @Composable
 fun ContaBottomBar(selectedTab: Tab, onSelected: (Tab) -> Unit) {
     val visibleTabs = bottomTabs()
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     WithCappedFontScale {
-    Column {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-        NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-            visibleTabs.forEach { tab ->
-                val selected = selectedTab == tab || (tab == Tab.More && selectedTab !in visibleTabs)
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = {
-                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                        onSelected(tab)
-                    },
-                    icon = { Icon(painterResource(tab.iconRes), contentDescription = null, modifier = Modifier.size(22.dp)) },
-                    label = { Text(tab.shortLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    alwaysShowLabel = true,
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .navigationBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            androidx.compose.material3.Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                shadowElevation = 10.dp,
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.48f)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    visibleTabs.forEach { tab ->
+                        val selected = selectedTab == tab || (tab == Tab.More && selectedTab !in visibleTabs)
+                        val bg = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent
+                        val fg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(bg, RoundedCornerShape(22.dp))
+                                .clickable {
+                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                    onSelected(tab)
+                                }
+                                .padding(vertical = 7.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                painterResource(tab.iconRes),
+                                contentDescription = tab.label,
+                                tint = fg,
+                                modifier = Modifier.size(21.dp)
+                            )
+                            Text(
+                                tab.shortLabel,
+                                color = fg,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
         }
-    }
     }
 }
 

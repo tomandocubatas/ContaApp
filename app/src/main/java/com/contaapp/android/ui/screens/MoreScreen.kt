@@ -6,7 +6,11 @@ import com.contaapp.android.ui.theme.ContaSpacing
 import com.contaapp.android.ui.theme.ContaRadius
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,19 +80,29 @@ fun MoreScreen(
             item { EmptyHint(searchResults.isEmpty(), "No hay coincidencias en la caché actual.") }
         }
         item { SectionTitle(stringResource(R.string.more_analisis_y_operaciones)) }
-        item { MoreRow(Tab.Notifications, "Bandeja de avisos del servidor (${state.unreadNotificationsCount} sin leer)", onOpen) }
-        item { MoreRow(Tab.Insights, "Patrimonio multimoneda, salud financiera y suscripciones", onOpen) }
-        item { MoreRow(Tab.Budgets, "Límites, sobres y seguimiento de gasto por categoría", onOpen) }
-        item { MoreRow(Tab.Savings, "Fondo de emergencia, objetivos y gastos anuales apartados", onOpen) }
-        item { MoreRow(Tab.Charts, "Gráficas por resumen, categorías, deuda y alquileres", onOpen) }
-        item { MoreRow(Tab.Agenda, "Pagos previstos, recurrentes, seguros y confirmaciones", onOpen) }
-        item { MoreRow(Tab.Accounts, "Detalle por banco, cuenta y saldo disponible", onOpen) }
-        item { MoreRow(Tab.Movements, "Búsqueda, filtros guardables y vinculaciones", onOpen) }
-        item { MoreRow(Tab.Debt, "Préstamos, financiaciones y próximos pagos", onOpen) }
-        item { MoreRow(Tab.Insurance, "Pólizas, primas y renovaciones", onOpen) }
-        item { MoreRow(Tab.Rentals, "Rentabilidad y cashflow por propiedad", onOpen) }
-        item { SectionTitle(stringResource(R.string.more_sistema)) }
-        item { MoreRow(Tab.Settings, "Servidor, privacidad, caché y sesión", onOpen) }
+        item {
+            val tiles = listOf(
+                BentoTileSpec(Tab.Notifications, "Avisos", "${state.unreadNotificationsCount} sin leer", Color(0xFFFF7B7B)),
+                BentoTileSpec(Tab.Insights, "Análisis", "FX y salud", Color(0xFFA78BFA)),
+                BentoTileSpec(Tab.Budgets, "Presupuestos", "${state.budgets.size} planes", Color(0xFF1FD6A8)),
+                BentoTileSpec(Tab.Savings, "Ahorro", "${state.savings.goals.size} metas", Color(0xFF38BDF8)),
+                BentoTileSpec(Tab.Agenda, "Agenda", "Calendario", Color(0xFFFBBF24)),
+                BentoTileSpec(Tab.Debt, "Deuda", "$debtWarnings alertas", Color(0xFFFB923C)),
+                BentoTileSpec(Tab.Insurance, "Seguros", "$insuranceWarnings prox.", Color(0xFF2DD4BF)),
+                BentoTileSpec(Tab.Rentals, "Alquileres", "${state.rentalProperties.size} inmuebles", Color(0xFF4ADE80)),
+                BentoTileSpec(Tab.Charts, "Gráficas", "Tendencias", Color(0xFF74B9FF)),
+                BentoTileSpec(Tab.Settings, "Ajustes", "Seguridad", Color(0xFF94A3B8))
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
+                tiles.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                        pair.forEach { spec ->
+                            MoreBentoTile(spec = spec, onClick = { onOpen(spec.tab) }, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -255,6 +269,55 @@ fun globalSearchResults(query: String, state: ContaUiState): List<MoreSearchResu
             it.name.matchesTerm() || it.accountName.matchesTerm()
         }.take(6).forEach {
             add(MoreSearchResult(it.name, "${money(it.saved, state.privacyMode, it.currency)} / ${money(it.targetAmount, state.privacyMode, it.currency)} (${percent(it.percentage)})", "Ahorro", Tab.Savings, it.id))
+        }
+    }
+}
+
+private data class BentoTileSpec(
+    val tab: Tab,
+    val title: String,
+    val subtitle: String,
+    val accent: Color
+)
+
+@Composable
+private fun MoreBentoTile(spec: BentoTileSpec, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = ContaCardDefaults.elevation(),
+        border = ContaCardDefaults.accentBorder(spec.accent),
+        shape = RoundedCornerShape(22.dp),
+        modifier = modifier.clickable {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+            onClick()
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        listOf(spec.accent.copy(alpha = 0.10f), Color.Transparent)
+                    ),
+                    RoundedCornerShape(22.dp)
+                )
+                .padding(ContaSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+        ) {
+            Box(
+                Modifier
+                    .size(42.dp)
+                    .background(spec.accent.copy(alpha = 0.18f), CircleShape)
+                    .border(1.dp, spec.accent.copy(alpha = 0.36f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(painterResource(spec.tab.iconRes), contentDescription = null, tint = spec.accent, modifier = Modifier.size(20.dp))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(spec.title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(spec.subtitle, color = spec.accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
