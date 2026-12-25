@@ -325,31 +325,35 @@ fun InsuranceHeroCard(active: Int, expiring: Int, annualPremium: Double, nextPol
     val colors = MaterialTheme.colorScheme
     val upToDate = (active - expiring).coerceAtLeast(0)
     val upToDateShare = if (active > 0) upToDate.toDouble() / active else 0.0
+    val heroBrush = Brush.linearGradient(
+        listOf(Color(0xFF063232), Color(0xFF0A213A), Color(0xFF0C1524))
+    )
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        shape = RoundedCornerShape(ContaRadius.xl),
-        border = ContaCardDefaults.border(),
+        shape = RoundedCornerShape(24.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2DD4BF).copy(alpha = 0.36f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             Modifier
-                .background(Brush.horizontalGradient(listOf(colors.primaryContainer, colors.secondaryContainer)), RoundedCornerShape(ContaRadius.xl))
-                .padding(ContaSpacing.lg),
+                .background(heroBrush, RoundedCornerShape(24.dp))
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text(stringResource(R.string.insurance_prima_anual), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                    Text(money(annualPremium, hidden), color = colors.onSurface, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.insurance_prima_anual).uppercase(), color = Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text(money(annualPremium, hidden), color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
                 }
-                StatusChip("$upToDate de $active al dia", if (expiring == 0) ContaTeal else ContaWarning)
+                StatusChip("$upToDate de $active al día", if (expiring == 0) Color(0xFF2EE8B6) else Color(0xFFFBBF24))
             }
-            ProgressBar(progress = upToDateShare, color = if (expiring == 0) ContaTeal else ContaWarning)
+            ProgressBar(progress = upToDateShare, color = if (expiring == 0) Color(0xFF2EE8B6) else Color(0xFFFBBF24))
             nextPolicy?.let { policy ->
                 val date = policy.renewalDate ?: policy.endDate
                 val days = date?.take(10)?.let { runCatching { java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse(it)) }.getOrNull() }
                 Column(
-                    Modifier.fillMaxWidth().background(colors.surface.copy(alpha = 0.78f), RoundedCornerShape(ContaRadius.md)).padding(ContaSpacing.md),
+                    Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(ContaRadius.md)).padding(ContaSpacing.md),
                     verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)
                 ) {
                     Text("Proxima renovacion", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)

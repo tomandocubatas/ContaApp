@@ -36,7 +36,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.gestures.detectTapGestures
 import kotlin.math.roundToInt
 import androidx.compose.ui.draw.clip
@@ -317,28 +320,28 @@ fun FinancialEvolutionDashboardCard(
 fun QuickDistributionDashboardCard(dashboard: com.contaapp.android.domain.DashboardSummary?, hidden: Boolean) {
     val income = dashboard?.income ?: 0.0
     val expense = dashboard?.expense ?: 0.0
+    val debt = dashboard?.totalDebts ?: 0.0
     val net = dashboard?.net ?: 0.0
-    val total = (income + expense).takeIf { it > 0.0 } ?: 1.0
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.xl),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
-            ChartCardHeader(stringResource(R.string.charts_distribucion_rapida), "Resumen de ingresos y gastos")
-            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                Box(Modifier.weight((income / total).toFloat().coerceAtLeast(0.08f)).background(ContaIncome, RoundedCornerShape(50)).size(height = 10.dp, width = 1.dp))
-                Box(Modifier.weight((expense / total).toFloat().coerceAtLeast(0.08f)).background(ContaExpense, RoundedCornerShape(50)).size(height = 10.dp, width = 1.dp))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                PulseLine(stringResource(R.string.charts_ingresos), money(income, hidden), ContaIncome, Modifier.weight(1f))
-                PulseLine(stringResource(R.string.charts_gastos), money(expense, hidden), ContaExpense, Modifier.weight(1f))
-                PulseLine(stringResource(R.string.charts_balance), money(net, hidden), if (net >= 0.0) ContaIncome else ContaDanger, Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                StatusChip(stringResource(R.string.charts_cat_gasto, dashboard?.expenseCategories?.size ?: 0), ContaExpense, Modifier.weight(1f))
-                StatusChip(stringResource(R.string.charts_cat_ingreso, dashboard?.incomeCategories?.size ?: 0), ContaIncome, Modifier.weight(1f))
+    Column(verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
+        FinanceRingCard(income = income, expense = expense, debt = debt, hidden = hidden)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = ContaCardDefaults.elevation(),
+            border = ContaCardDefaults.border(),
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
+                ChartCardHeader(stringResource(R.string.charts_distribucion_rapida), "Resumen de ingresos y gastos")
+                Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                    PulseLine(stringResource(R.string.charts_ingresos), money(income, hidden), ContaIncome, Modifier.weight(1f))
+                    PulseLine(stringResource(R.string.charts_gastos), money(expense, hidden), ContaExpense, Modifier.weight(1f))
+                    PulseLine(stringResource(R.string.charts_balance), money(net, hidden), if (net >= 0.0) ContaIncome else ContaDanger, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                    StatusChip(stringResource(R.string.charts_cat_gasto, dashboard?.expenseCategories?.size ?: 0), ContaExpense, Modifier.weight(1f))
+                    StatusChip(stringResource(R.string.charts_cat_ingreso, dashboard?.incomeCategories?.size ?: 0), ContaIncome, Modifier.weight(1f))
+                }
             }
         }
     }
@@ -372,18 +375,29 @@ fun CategoryDistributionBars(categories: List<CategoryBreakdown>, hidden: Boolea
     val max = sorted.maxOfOrNull { kotlin.math.abs(it.total) }?.takeIf { it > 0.0 } ?: 1.0
     val grandTotal = categories.sumOf { kotlin.math.abs(it.total) }.takeIf { it > 0.0 } ?: 1.0
     var selectedName by remember(categories) { mutableStateOf<String?>(null) }
+    val palette = listOf(
+        Color(0xFF1FD6A8),
+        Color(0xFF38BDF8),
+        Color(0xFFA78BFA),
+        Color(0xFFFBBF24),
+        Color(0xFFFF8A80),
+        Color(0xFFFB923C),
+        Color(0xFF4ADE80),
+        Color(0xFF60A5FA)
+    )
     if (sorted.isEmpty()) {
-        EmptyHint(true, "Sin categorias en este periodo.")
+        EmptyHint(true, "Sin categorías en este periodo.")
     } else {
         sorted.forEachIndexed { index, category ->
+            val barColor = palette[index % palette.size]
             val share = kotlin.math.abs(category.total) / grandTotal * 100.0
             val selected = selectedName == category.name
             val detail = "${category.count} mov. · ${"%.1f".format(java.util.Locale("es", "ES"), share)}% del total"
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(ContaRadius.sm))
-                    .background(if (selected) accent.copy(alpha = 0.10f) else androidx.compose.ui.graphics.Color.Transparent)
+                    .clip(RoundedCornerShape(ContaRadius.md))
+                    .background(if (selected) barColor.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent)
                     .clickable(onClickLabel = "Ver detalle de ${category.name}") { selectedName = if (selected) null else category.name }
                     .semantics(mergeDescendants = true) {
                         contentDescription = "${index + 1}. ${category.name}, ${money(kotlin.math.abs(category.total), hidden)}, $detail"
@@ -391,11 +405,13 @@ fun CategoryDistributionBars(categories: List<CategoryBreakdown>, hidden: Boolea
                     .padding(vertical = ContaSpacing.xs, horizontal = ContaSpacing.xs),
                 verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)
             ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("${index + 1}. ${category.name}", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(money(kotlin.math.abs(category.total), hidden), color = accent, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    StatusChip("#${index + 1}", barColor)
+                    Text(category.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${"%.0f".format(share)}%", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                    Text(money(kotlin.math.abs(category.total), hidden), color = barColor, fontWeight = FontWeight.Bold)
                 }
-                ProgressBar(kotlin.math.abs(category.total) / max, accent)
+                ProgressBar(kotlin.math.abs(category.total) / max, barColor)
                 if (selected) {
                     Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                 }
@@ -587,7 +603,7 @@ fun InlineChartPanel(
             Canvas(
                 Modifier
                     .fillMaxWidth()
-                    .height(96.dp)
+                    .height(148.dp)
                     .semantics {
                         contentDescription = "Grafica $title. Punto ${selectedLabel.ifBlank { "${safeIndex + 1}" }}: ${money(cleanValues[safeIndex], hidden)}. Rango de ${money(min, hidden)} a ${money(max, hidden)}. Usa Inicio, Centro y Fin para cambiar de punto."
                     }
@@ -604,33 +620,62 @@ fun InlineChartPanel(
                         }
                     }
             ) {
+                val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
                 repeat(3) { line ->
                     val y = size.height * (line + 1) / 4f
-                    drawLine(gridColor, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 1.dp.toPx())
-                }
-                val range = (max - min).takeIf { it > 0.0 } ?: 1.0
-                val step = size.width / (cleanValues.size - 1)
-                cleanValues.zipWithNext().forEachIndexed { index, pair ->
-                    val y1 = size.height - (((pair.first - min) / range).toFloat() * size.height)
-                    val y2 = size.height - (((pair.second - min) / range).toFloat() * size.height)
                     drawLine(
-                        color = color,
-                        start = androidx.compose.ui.geometry.Offset(step * index, y1),
-                        end = androidx.compose.ui.geometry.Offset(step * (index + 1), y2),
-                        strokeWidth = 4.dp.toPx(),
-                        cap = StrokeCap.Round
+                        color = gridColor,
+                        start = androidx.compose.ui.geometry.Offset(0f, y),
+                        end = androidx.compose.ui.geometry.Offset(size.width, y),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = dash
                     )
                 }
-                val selectedX = step * safeIndex
-                val selectedY = size.height - (((cleanValues[safeIndex] - min) / range).toFloat() * size.height)
-                drawLine(
-                    color = color.copy(alpha = 0.36f),
-                    start = androidx.compose.ui.geometry.Offset(selectedX, 0f),
-                    end = androidx.compose.ui.geometry.Offset(selectedX, size.height),
-                    strokeWidth = 1.dp.toPx()
+                val range = (max - min).takeIf { it > 0.0 } ?: 1.0
+                val padY = 12.dp.toPx()
+                val usableH = (size.height - padY * 2f).coerceAtLeast(1f)
+                val step = size.width / (cleanValues.size - 1)
+                val pts = cleanValues.mapIndexed { idx, v ->
+                    androidx.compose.ui.geometry.Offset(
+                        x = step * idx,
+                        y = padY + usableH - (((v - min) / range).toFloat() * usableH)
+                    )
+                }
+                val linePath = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(pts.first().x, pts.first().y)
+                    for (i in 0 until pts.lastIndex) {
+                        val p0 = pts[i]
+                        val p1 = pts[i + 1]
+                        val midX = (p0.x + p1.x) / 2f
+                        cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
+                    }
+                }
+                val fillPath = androidx.compose.ui.graphics.Path().apply {
+                    addPath(linePath)
+                    lineTo(pts.last().x, size.height)
+                    lineTo(pts.first().x, size.height)
+                    close()
+                }
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(listOf(color.copy(alpha = 0.34f), Color.Transparent))
                 )
-                drawCircle(color = color, radius = 5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(selectedX, selectedY))
-                drawCircle(color = androidx.compose.ui.graphics.Color.White, radius = 2.dp.toPx(), center = androidx.compose.ui.geometry.Offset(selectedX, selectedY))
+                drawPath(
+                    path = linePath,
+                    color = color,
+                    style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
+                )
+                val selectedPt = pts[safeIndex]
+                drawLine(
+                    color = color.copy(alpha = 0.45f),
+                    start = androidx.compose.ui.geometry.Offset(selectedPt.x, 0f),
+                    end = androidx.compose.ui.geometry.Offset(selectedPt.x, size.height),
+                    strokeWidth = 1.2.dp.toPx(),
+                    pathEffect = dash
+                )
+                drawCircle(color = color.copy(alpha = 0.24f), radius = 11.dp.toPx(), center = selectedPt)
+                drawCircle(color = color, radius = 5.dp.toPx(), center = selectedPt)
+                drawCircle(color = Color.White, radius = 2.2.dp.toPx(), center = selectedPt)
             }
             AxisLabels(labels)
         } else if (cleanValues.size == 1) {

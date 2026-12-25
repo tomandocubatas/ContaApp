@@ -200,21 +200,29 @@ fun FinanceRingCard(
     hidden: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val ringBrush = Brush.linearGradient(
+        listOf(Color(0xFF062D2A), Color(0xFF0A1D36), Color(0xFF0C1524))
+    )
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF17212B)),
-        shape = RoundedCornerShape(ContaRadius.md),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2DD4BF).copy(alpha = 0.32f)),
+        shape = RoundedCornerShape(24.dp),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(ContaSpacing.lg),
+            Modifier
+                .fillMaxWidth()
+                .background(ringBrush, RoundedCornerShape(24.dp))
+                .padding(ContaSpacing.lg),
             horizontalArrangement = Arrangement.spacedBy(ContaSpacing.lg),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FinanceRing(income = income, expense = expense, debt = debt, size = 132.dp)
+            FinanceRing(income = income, expense = expense, debt = debt, size = 136.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
-                Text(stringResource(R.string.commoncomponents_actividad), color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                LegendLine(stringResource(R.string.commoncomponents_ingresos), money(income, hidden), Color(0xFF2DD4BF))
-                LegendLine(stringResource(R.string.commoncomponents_gastos), money(expense, hidden), Color(0xFFFF5A52))
+                Text(stringResource(R.string.commoncomponents_actividad), color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                LegendLine(stringResource(R.string.commoncomponents_ingresos), money(income, hidden), Color(0xFF2EE8B6))
+                LegendLine(stringResource(R.string.commoncomponents_gastos), money(expense, hidden), Color(0xFFFF7B7B))
                 LegendLine(stringResource(R.string.commoncomponents_deuda), money(debt, hidden), Color(0xFFFBBF24))
             }
         }
@@ -225,17 +233,23 @@ fun FinanceRingCard(
 fun FinanceRing(income: Double, expense: Double, debt: Double, size: Dp) {
     val values = listOf(income.coerceAtLeast(0.0), expense.coerceAtLeast(0.0))
     val total = values.sum().takeIf { it > 0.0 } ?: 1.0
-    val colors = listOf(Color(0xFF2DD4BF), Color(0xFFFF5A52))
+    val colors = listOf(Color(0xFF2EE8B6), Color(0xFFFF7B7B))
+    val incomePct = ((income.coerceAtLeast(0.0) / total) * 100.0).toInt().coerceIn(0, 100)
+    val animProgress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.tween(650),
+        label = "ring-sweep"
+    )
 
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.size(size)) {
-            val stroke = Stroke(width = 18.dp.toPx(), cap = StrokeCap.Round)
+            val stroke = Stroke(width = 16.dp.toPx(), cap = StrokeCap.Round)
             val diameter = this.size.minDimension - stroke.width
             val topLeft = (this.size.minDimension - diameter) / 2
             var start = -90f
 
             drawArc(
-                color = Color.White.copy(alpha = 0.12f),
+                color = Color.White.copy(alpha = 0.10f),
                 startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -245,22 +259,35 @@ fun FinanceRing(income: Double, expense: Double, debt: Double, size: Dp) {
             )
 
             values.forEachIndexed { index, value ->
-                val sweep = ((value / total) * 360f).toFloat().coerceAtLeast(8f)
-                drawArc(
-                    color = colors[index],
-                    startAngle = start,
-                    sweepAngle = sweep,
-                    useCenter = false,
-                    topLeft = androidx.compose.ui.geometry.Offset(topLeft, topLeft),
-                    size = Size(diameter, diameter),
-                    style = stroke
-                )
-                start += sweep
+                val rawSweep = ((value / total) * 360f).toFloat()
+                if (rawSweep > 1f) {
+                    val sweep = (rawSweep - 6f).coerceAtLeast(4f) * animProgress
+                    drawArc(
+                        color = colors[index],
+                        startAngle = start + 3f,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = androidx.compose.ui.geometry.Offset(topLeft, topLeft),
+                        size = Size(diameter, diameter),
+                        style = stroke
+                    )
+                    start += rawSweep
+                }
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.commoncomponents_periodo), color = Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.labelMedium)
-            Text(if (debt > 0.0) "Activo" else "100%", color = Color.White, fontWeight = FontWeight.Bold)
+            Text(
+                "$incomePct%",
+                color = Color.White,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Black
+            )
+            Text(
+                if (income >= expense) "Superávit" else "Déficit",
+                color = if (income >= expense) Color(0xFF2EE8B6) else Color(0xFFFF8A80),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
@@ -1066,18 +1093,40 @@ fun MiniSparkline(values: List<Double>, color: Color, modifier: Modifier = Modif
         val min = values.minOrNull() ?: 0.0
         val max = values.maxOrNull() ?: 1.0
         val range = (max - min).takeIf { it > 0.0 } ?: 1.0
+        val padY = 4.dp.toPx()
+        val usableH = (size.height - padY * 2f).coerceAtLeast(1f)
         val step = size.width / (values.size - 1)
-        values.zipWithNext().forEachIndexed { index, pair ->
-            val y1 = size.height - (((pair.first - min) / range).toFloat() * size.height)
-            val y2 = size.height - (((pair.second - min) / range).toFloat() * size.height)
-            drawLine(
-                color = color,
-                start = androidx.compose.ui.geometry.Offset(step * index, y1),
-                end = androidx.compose.ui.geometry.Offset(step * (index + 1), y2),
-                strokeWidth = 3.dp.toPx(),
-                cap = StrokeCap.Round
+        val pts = values.mapIndexed { idx, v ->
+            androidx.compose.ui.geometry.Offset(
+                x = step * idx,
+                y = padY + usableH - (((v - min) / range).toFloat() * usableH)
             )
         }
+        val linePath = androidx.compose.ui.graphics.Path().apply {
+            moveTo(pts.first().x, pts.first().y)
+            for (i in 0 until pts.lastIndex) {
+                val p0 = pts[i]
+                val p1 = pts[i + 1]
+                val midX = (p0.x + p1.x) / 2f
+                cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
+            }
+        }
+        val fillPath = androidx.compose.ui.graphics.Path().apply {
+            addPath(linePath)
+            lineTo(pts.last().x, size.height)
+            lineTo(pts.first().x, size.height)
+            close()
+        }
+        drawPath(
+            path = fillPath,
+            brush = Brush.verticalGradient(listOf(color.copy(alpha = 0.28f), Color.Transparent))
+        )
+        drawPath(
+            path = linePath,
+            color = color,
+            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+        )
+        drawCircle(color = color, radius = 3.2.dp.toPx(), center = pts.last())
     }
 }
 
@@ -1122,32 +1171,63 @@ fun FinancialLineChart(
     modifier: Modifier = Modifier
 ) {
     val surface = MaterialTheme.colorScheme.surface
-    val grid = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+    val grid = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     val cleanValues = values.map { if (it.isFinite()) it else 0.0 }
     val minValue = cleanValues.minOrNull() ?: 0.0
     val maxValue = cleanValues.maxOrNull() ?: 0.0
     val midValue = (minValue + maxValue) / 2.0
+    var selectedIdx by remember(cleanValues) { mutableStateOf(cleanValues.lastIndex.coerceAtLeast(0)) }
+    val deltaPct = if (cleanValues.size >= 2 && kotlin.math.abs(cleanValues.first()) > 0.01) {
+        ((cleanValues.last() - cleanValues.first()) / kotlin.math.abs(cleanValues.first())) * 100.0
+    } else null
+
     Card(
         colors = CardDefaults.cardColors(containerColor = surface),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.xl),
+        elevation = ContaCardDefaults.elevation(),
+        border = ContaCardDefaults.accentBorder(color),
+        shape = RoundedCornerShape(22.dp),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
-            SectionHeader(title, subtitle)
-            if (cleanValues.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(R.string.commoncomponents_inicio, money(cleanValues.first(), hidden)), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                    Text(stringResource(R.string.commoncomponents_fin, money(cleanValues.last(), hidden)), color = color, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    SectionHeader(title, subtitle)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(if (cleanValues.size == 1) R.string.commoncomponents_punto else R.string.commoncomponents_puntos, cleanValues.size), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                    Text(stringResource(R.string.commoncomponents_rango, axisMoney(minValue, hidden), axisMoney(maxValue, hidden)), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                deltaPct?.let { pct ->
+                    val sign = if (pct >= 0.0) "+" else ""
+                    StatusChip(
+                        "$sign${String.format(java.util.Locale("es", "ES"), "%.1f", pct)}%",
+                        if (pct >= 0.0) ContaIncome else ContaDanger
+                    )
+                }
+            }
+            if (cleanValues.isNotEmpty()) {
+                val safeIdx = selectedIdx.coerceIn(0, cleanValues.lastIndex)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(color.copy(alpha = 0.10f), RoundedCornerShape(ContaRadius.md))
+                        .padding(horizontal = ContaSpacing.md, vertical = ContaSpacing.sm),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        labels.getOrNull(safeIdx)?.takeIf { it.isNotBlank() } ?: "Punto ${safeIdx + 1}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        money(cleanValues[safeIdx], hidden),
+                        color = color,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black
+                    )
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
                 Column(
-                    Modifier.height(150.dp),
+                    Modifier.height(168.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.End
                 ) {
@@ -1155,33 +1235,78 @@ fun FinancialLineChart(
                     Text(axisMoney(midValue, hidden), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                     Text(axisMoney(minValue, hidden), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                 }
-                Canvas(Modifier.weight(1f).height(150.dp)) {
+                Canvas(
+                    Modifier
+                        .weight(1f)
+                        .height(168.dp)
+                        .clickable {
+                            if (cleanValues.size >= 2) {
+                                selectedIdx = (selectedIdx + 1) % cleanValues.size
+                            }
+                        }
+                ) {
+                    val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
                     repeat(4) { line ->
                         val y = size.height * (line + 1) / 5f
-                        drawLine(grid, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 1.dp.toPx())
-                    }
-                    if (cleanValues.size >= 2) {
-                    val min = cleanValues.minOrNull() ?: 0.0
-                    val max = cleanValues.maxOrNull() ?: 1.0
-                    val range = (max - min).takeIf { it > 0.0 } ?: 1.0
-                    val step = size.width / (cleanValues.size - 1)
-                    cleanValues.zipWithNext().forEachIndexed { index, pair ->
-                        val y1 = size.height - (((pair.first - min) / range).toFloat() * size.height)
-                        val y2 = size.height - (((pair.second - min) / range).toFloat() * size.height)
                         drawLine(
-                            color = color,
-                            start = androidx.compose.ui.geometry.Offset(step * index, y1),
-                            end = androidx.compose.ui.geometry.Offset(step * (index + 1), y2),
-                            strokeWidth = 4.dp.toPx(),
-                            cap = StrokeCap.Round
+                            color = grid,
+                            start = androidx.compose.ui.geometry.Offset(0f, y),
+                            end = androidx.compose.ui.geometry.Offset(size.width, y),
+                            strokeWidth = 1.dp.toPx(),
+                            pathEffect = dash
                         )
                     }
+                    if (cleanValues.size >= 2) {
+                        val min = cleanValues.minOrNull() ?: 0.0
+                        val max = cleanValues.maxOrNull() ?: 1.0
+                        val range = (max - min).takeIf { it > 0.0 } ?: 1.0
+                        val padY = 12.dp.toPx()
+                        val usableH = (size.height - padY * 2f).coerceAtLeast(1f)
+                        val step = size.width / (cleanValues.size - 1)
+                        val pts = cleanValues.mapIndexed { idx, v ->
+                            androidx.compose.ui.geometry.Offset(
+                                x = step * idx,
+                                y = padY + usableH - (((v - min) / range).toFloat() * usableH)
+                            )
+                        }
+                        val linePath = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(pts.first().x, pts.first().y)
+                            for (i in 0 until pts.lastIndex) {
+                                val p0 = pts[i]
+                                val p1 = pts[i + 1]
+                                val midX = (p0.x + p1.x) / 2f
+                                cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
+                            }
+                        }
+                        val fillPath = androidx.compose.ui.graphics.Path().apply {
+                            addPath(linePath)
+                            lineTo(pts.last().x, size.height)
+                            lineTo(pts.first().x, size.height)
+                            close()
+                        }
+                        drawPath(
+                            path = fillPath,
+                            brush = Brush.verticalGradient(listOf(color.copy(alpha = 0.34f), Color.Transparent))
+                        )
+                        drawPath(
+                            path = linePath,
+                            color = color,
+                            style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        val safeIdx = selectedIdx.coerceIn(0, pts.lastIndex)
+                        val pt = pts[safeIdx]
+                        drawLine(
+                            color = color.copy(alpha = 0.45f),
+                            start = androidx.compose.ui.geometry.Offset(pt.x, 0f),
+                            end = androidx.compose.ui.geometry.Offset(pt.x, size.height),
+                            strokeWidth = 1.2.dp.toPx(),
+                            pathEffect = dash
+                        )
+                        drawCircle(color = color.copy(alpha = 0.24f), radius = 11.dp.toPx(), center = pt)
+                        drawCircle(color = color, radius = 5.dp.toPx(), center = pt)
+                        drawCircle(color = Color.White, radius = 2.2.dp.toPx(), center = pt)
                     }
                 }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.commoncomponents_eje_x, xAxisLabel), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                Text(stringResource(R.string.commoncomponents_eje_y, yAxisLabel), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             }
             if (labels.isNotEmpty()) {
                 val first = labels.firstOrNull().orEmpty()

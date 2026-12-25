@@ -257,25 +257,35 @@ fun DebtHeroCard(debts: List<DebtSummary>, hidden: Boolean) {
     val interest = debts.knownSum { it.interest }
     val pendingShare = paid?.let { pending / ((pending + it).takeIf { total -> total > 0.0 } ?: 1.0) }
 
+    val heroBrush = Brush.linearGradient(
+        listOf(Color(0xFF2D1A09), Color(0xFF1A1624), Color(0xFF0C1524))
+    )
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.xl),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFB923C).copy(alpha = 0.36f)),
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.fillMaxWidth().padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(heroBrush, RoundedCornerShape(24.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
+        ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(stringResource(R.string.debt_exposicion_financiera), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                    Text(money(pending, hidden), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-                    Text(stringResource(R.string.debt_pendiente_sobre_deuda_historica), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.debt_exposicion_financiera).uppercase(), color = Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text(money(pending, hidden), color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                    Text(stringResource(R.string.debt_pendiente_sobre_deuda_historica), color = Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.bodySmall)
                 }
-                pendingShare?.let { StatusChip("${(it * 100).toInt()}%", ContaDanger) }
+                pendingShare?.let { StatusChip("${(it * 100).toInt()}%", Color(0xFFFF8A80)) }
             }
-            pendingShare?.let { ProgressBar(progress = it, color = ContaDebt) }
-            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md), modifier = Modifier.fillMaxWidth()) {
-                LightHeroMiniMetric(stringResource(R.string.debt_pagado), paid?.let { money(it, hidden) } ?: NO_DATA, ContaTeal, Modifier.weight(1f))
-                LightHeroMiniMetric(stringResource(R.string.debt_intereses), interest?.let { money(it, hidden) } ?: NO_DATA, ContaDebt, Modifier.weight(1f))
+            pendingShare?.let { ProgressBar(progress = it, color = Color(0xFFFB923C)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                DarkMiniMetric(stringResource(R.string.debt_pagado), paid?.let { money(it, hidden) } ?: NO_DATA, Color(0xFF2EE8B6), Modifier.weight(1f))
+                DarkMiniMetric(stringResource(R.string.debt_intereses), interest?.let { money(it, hidden) } ?: NO_DATA, Color(0xFFFB923C), Modifier.weight(1f))
             }
         }
     }
