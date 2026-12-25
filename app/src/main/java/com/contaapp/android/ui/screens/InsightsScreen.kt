@@ -1,6 +1,8 @@
 package com.contaapp.android.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -96,59 +98,71 @@ fun InsightsScreen(
 
 @Composable
 private fun FxWealthCard(wealth: FxWealthSummary, hidden: Boolean) {
+    val heroBrush = androidx.compose.ui.graphics.Brush.linearGradient(
+        listOf(Color(0xFF1D123B), Color(0xFF0F1D3A), Color(0xFF0C1524))
+    )
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = ContaCardDefaults.elevation(),
-        border = ContaCardDefaults.accentBorder(MaterialTheme.colorScheme.primary),
-        shape = RoundedCornerShape(ContaRadius.xl),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.38f)),
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(heroBrush, RoundedCornerShape(24.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+        ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Patrimonio convertido", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                StatusChip("Base ${wealth.base}", ExecutiveBlue)
+                Text("PATRIMONIO CONVERTIDO", color = Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                StatusChip("Base ${wealth.base}", Color(0xFFA78BFA))
             }
             wealth.total?.let { total ->
                 Text(
                     money(total, hidden, wealth.base),
-                    color = if (total >= 0.0) ContaIncome else ContaDanger,
-                    style = MaterialTheme.typography.headlineSmall,
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Black
                 )
             }
             if (wealth.properties != null || wealth.debts != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
                     wealth.properties?.let {
-                        PulseLine("Inmuebles", money(it, hidden, wealth.base), ContaIncome, Modifier.weight(1f))
+                        DarkMiniMetric("Inmuebles", money(it, hidden, wealth.base), Color(0xFF2EE8B6), Modifier.weight(1f))
                     }
                     wealth.debts?.let {
-                        PulseLine("Deuda", money(it, hidden, wealth.base), ContaExpense, Modifier.weight(1f))
+                        DarkMiniMetric("Deuda", money(it, hidden, wealth.base), Color(0xFFFF8A80), Modifier.weight(1f))
                     }
                 }
             }
             wealth.parts.forEach { part ->
                 Row(
-                    Modifier.fillMaxWidth().padding(top = ContaSpacing.xs),
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Color.White.copy(alpha = 0.06f), RoundedCornerShape(ContaRadius.md))
+                        .padding(horizontal = ContaSpacing.md, vertical = ContaSpacing.sm),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             "${part.currency} (${part.count} cuentas)",
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = Color.White,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         val rateText = part.rate?.let {
                             "Tipo ${String.format(Locale("es", "ES"), "%.4f", it)}${part.date?.let { d -> " · $d" }.orEmpty()}"
                         } ?: "Sin tipo de cambio"
-                        Text(rateText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        Text(rateText, color = Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.labelSmall)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(money(part.accountsTotal, hidden, part.currency), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.amountMedium)
+                        Text(money(part.accountsTotal, hidden, part.currency), color = Color.White, style = MaterialTheme.typography.amountMedium)
                         part.converted?.let {
                             if (!part.currency.equals(wealth.base, true)) {
-                                Text("≈ ${money(it, hidden, wealth.base)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                                Text("≈ ${money(it, hidden, wealth.base)}", color = Color(0xFFA78BFA), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }

@@ -1,6 +1,9 @@
 package com.contaapp.android.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
 import com.contaapp.android.ui.theme.ContaCardDefaults
 import com.contaapp.android.ui.theme.ContaSpacing
 import com.contaapp.android.ui.theme.ContaRadius
@@ -196,20 +199,37 @@ fun AgendaHeader(
 fun AgendaSummary(calendar: CalendarMonth, hidden: Boolean) {
     val income = calendar.days.sumOf { it.totalIncome }
     val expense = calendar.days.sumOf { it.totalExpense }
+    val net = income - expense
     val events = calendar.days.sumOf { it.events.size }
     val pending = calendar.days.sumOf { day -> day.events.count { !it.confirmed } }
+    val heroBrush = Brush.linearGradient(
+        listOf(Color(0xFF09213E), Color(0xFF111D35), Color(0xFF0C1524))
+    )
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.xl),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF74B9FF).copy(alpha = 0.36f)),
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
-            SectionHeader(stringResource(R.string.agenda_resumen_mensual), "$events eventos")
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(heroBrush, RoundedCornerShape(24.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.agenda_resumen_mensual).uppercase(), color = Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text(signedMoney(net, hidden), color = if (net >= 0.0) Color(0xFF2EE8B6) else Color(0xFFFF8A80), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                }
+                StatusChip("$events eventos", Color(0xFF74B9FF))
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                ComparisonMetric(stringResource(R.string.agenda_ingresos), income, ContaIncome, hidden, Modifier.weight(1f))
-                ComparisonMetric(stringResource(R.string.agenda_gastos), expense, ContaExpense, hidden, Modifier.weight(1f))
-                ComparisonMetric(stringResource(R.string.agenda_previstos), pending.toDouble(), ContaWarning, false, Modifier.weight(1f), valueText = pending.toString())
+                DarkMiniMetric("↑ " + stringResource(R.string.agenda_ingresos), money(income, hidden), Color(0xFF2EE8B6), Modifier.weight(1f))
+                DarkMiniMetric("↓ " + stringResource(R.string.agenda_gastos), money(expense, hidden), Color(0xFFFF8A80), Modifier.weight(1f))
+                DarkMiniMetric(stringResource(R.string.agenda_previstos), pending.toString(), Color(0xFFFBBF24), Modifier.weight(1f))
             }
         }
     }
@@ -257,30 +277,40 @@ fun AgendaMonthGrid(
 @Composable
 fun AgendaDayCell(cell: AgendaCell, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val day = cell.day
-    val hasEvents = day?.events?.isNotEmpty() == true
-    val accent = when {
-        day == null -> Color.Transparent
-        day.totalIncome > day.totalExpense -> ContaIncome
-        hasEvents -> ContaCoral
-        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f)
+    val todayStr = remember { LocalDate.now().toString() }
+    val isToday = day?.date?.take(10) == todayStr
+    val bgColor = when {
+        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+        isToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f)
     }
     Box(
         modifier
-            .height(48.dp)
-            .background(
-                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
-                RoundedCornerShape(ContaRadius.md)
-            )
+            .height(50.dp)
+            .background(bgColor, RoundedCornerShape(ContaRadius.md))
+            .let { base ->
+                when {
+                    selected -> base.border(1.4.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(ContaRadius.md))
+                    isToday -> base.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(ContaRadius.md))
+                    else -> base
+                }
+            }
             .clickable(enabled = day != null, onClick = onClick)
             .padding(ContaSpacing.xs),
         contentAlignment = Alignment.Center
     ) {
         if (day != null) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
-                Text(cell.number.toString(), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Black else FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    repeat(day.events.take(3).size) {
-                        Box(Modifier.size(5.dp).background(accent, RoundedCornerShape(50)))
+                Text(
+                    cell.number.toString(),
+                    color = if (selected || isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selected || isToday) FontWeight.Black else FontWeight.SemiBold
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    day.events.take(3).forEach { ev ->
+                        val dotColor = if (ev.direction == "income") ContaIncome else ContaCoral
+                        Box(Modifier.size(5.dp).background(dotColor, CircleShape))
                     }
                 }
             }
@@ -294,7 +324,7 @@ fun AgendaEventRow(event: CalendarEvent, hidden: Boolean, onClick: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.md),
+        shape = RoundedCornerShape(ContaRadius.lg),
         modifier = Modifier.fillMaxWidth().clickable { onClick() }
     ) {
         Row(
@@ -302,15 +332,21 @@ fun AgendaEventRow(event: CalendarEvent, hidden: Boolean, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(42.dp).background(accent.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.md)), contentAlignment = Alignment.Center) {
-                Icon(painterResource(eventIcon(event)), contentDescription = null, tint = accent, modifier = Modifier.size(21.dp))
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .background(accent.copy(alpha = 0.16f), CircleShape)
+                    .border(1.dp, accent.copy(alpha = 0.34f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(painterResource(eventIcon(event)), contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(event.label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${event.date.toReadableDate()} · ${event.typeLabel()}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
-                Text(money(event.signedAmount(), hidden), color = accent, fontWeight = FontWeight.Black, maxLines = 1)
+                Text(signedMoney(event.signedAmount(), hidden, event.currency), color = accent, fontWeight = FontWeight.Black, maxLines = 1)
                 StatusChip(if (event.confirmed) "Confirmado" else "Previsto", if (event.confirmed) ContaIncome else ContaWarning)
             }
         }

@@ -297,17 +297,33 @@ fun SettingsRoadmapCard(onShowAttentionNotification: () -> Unit) {
 
 @Composable
 fun SettingsHero(baseUrl: String) {
-    val dark = MaterialTheme.colorScheme.background.red < 0.1f
+    val heroBrush = androidx.compose.ui.graphics.Brush.linearGradient(
+        listOf(Color(0xFF0A233C), Color(0xFF0E1B2F), Color(0xFF0C1524))
+    )
     Card(
-        colors = CardDefaults.cardColors(containerColor = if (dark) MaterialTheme.colorScheme.surfaceVariant else Color(0xFF17212B)),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.xl),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1FD6A8).copy(alpha = 0.34f)),
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
-            Text(stringResource(R.string.settings_entorno_api), color = Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.labelMedium)
-            Text(baseUrl, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.settings_http_permitido_temporalmente_hasta_d), color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.bodySmall)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(heroBrush, RoundedCornerShape(24.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.settings_entorno_api).uppercase(), color = Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                StatusChip("v${com.contaapp.android.BuildConfig.VERSION_NAME}", Color(0xFF2EE8B6))
+            }
+            Text(baseUrl.ifBlank { "Sin servidor configurado" }, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
+            Text(
+                if (baseUrl.startsWith("https://", ignoreCase = true)) "Conexión cifrada HTTPS activa" else "Entorno de desarrollo local",
+                color = Color.White.copy(alpha = 0.72f),
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }

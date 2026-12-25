@@ -3,6 +3,8 @@
 package com.contaapp.android.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import com.contaapp.android.ui.theme.ContaCardDefaults
 import com.contaapp.android.ui.theme.ContaSpacing
 import com.contaapp.android.ui.theme.ContaRadius
@@ -172,29 +174,41 @@ fun RentalHeroCard(
     activeProperties: Int,
     hidden: Boolean
 ) {
+    val heroBrush = Brush.linearGradient(
+        listOf(Color(0xFF063126), Color(0xFF0A2036), Color(0xFF0C1524))
+    )
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.xl),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4ADE80).copy(alpha = 0.36f)),
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(heroBrush, RoundedCornerShape(24.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
+        ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
-                    Text(stringResource(R.string.rentals_rentabilidad_neta), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                    Text(money(profit, hidden), color = if (profit >= 0.0) ContaIncome else ContaDanger, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-                    Text(stringResource(R.string.rentals_de_margen_propiedades_activas, percent(profitability), activeProperties), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.rentals_rentabilidad_neta).uppercase(), color = Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text(money(profit, hidden), color = if (profit >= 0.0) Color(0xFF2EE8B6) else Color(0xFFFF8A80), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                    Text(stringResource(R.string.rentals_de_margen_propiedades_activas, percent(profitability), activeProperties), color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.bodySmall)
                 }
                 Box(
-                    Modifier.size(52.dp).background(ContaTeal.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.lg)),
+                    Modifier
+                        .size(50.dp)
+                        .background(Color(0xFF2EE8B6).copy(alpha = 0.16f), RoundedCornerShape(ContaRadius.lg)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(painterResource(R.drawable.ic_home), contentDescription = null, tint = ContaTeal)
+                    Icon(painterResource(R.drawable.ic_home), contentDescription = null, tint = Color(0xFF2EE8B6))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                PulseLine(stringResource(R.string.rentals_ingresos), money(income, hidden), ContaIncome, Modifier.weight(1f))
-                PulseLine(stringResource(R.string.rentals_gastos), money(expense, hidden), ContaExpense, Modifier.weight(1f))
+                DarkMiniMetric("↑ " + stringResource(R.string.rentals_ingresos), money(income, hidden), Color(0xFF2EE8B6), Modifier.weight(1f))
+                DarkMiniMetric("↓ " + stringResource(R.string.rentals_gastos), money(expense, hidden), Color(0xFFFF8A80), Modifier.weight(1f))
             }
             ProgressBar(
                 progress = income.takeIf { it > 0.0 }?.let { (profit / it).coerceIn(0.0, 1.0) } ?: 0.0,

@@ -487,7 +487,7 @@ class ContaRepository(
     fun budgets(token: String): List<BudgetItem> {
         val items = flexibleArray("budgets", token)
         return items.mapObjects { item ->
-            val categories = item.optJSONArray("categories").mapObjects { cat ->
+            val categories = item.optJSONArray("categories")?.mapObjects { cat ->
                 val budgeted = cat.optDouble("limit", cat.optDouble("budgetedAmount", 0.0))
                 val spent = cat.optDouble("used", cat.optDouble("spentAmount", 0.0))
                 val pct = if (cat.has("percentageUsed") && !cat.isNull("percentageUsed")) {
@@ -506,7 +506,7 @@ class ContaRepository(
                     status = cat.optString("status", "ok"),
                     reservedAmount = cat.optDouble("reservedAmount", 0.0)
                 )
-            }.sortedByDescending { it.percentageUsed }
+            }.orEmpty().sortedByDescending { it.percentageUsed }
 
             BudgetItem(
                 id = item.optString("_id", item.optString("id")),
@@ -564,7 +564,7 @@ class ContaRepository(
 
     fun annualExpenses(token: String): AnnualExpensesSummary {
         val response = api.get("savings/annual", token)
-        val items = response.optJSONArray("items").mapObjects { item ->
+        val items = response.optJSONArray("items")?.mapObjects { item ->
             AnnualExpenseItem(
                 id = item.optString("_id", item.optString("id")),
                 name = item.optString("name", "Gasto anual"),
@@ -574,7 +574,7 @@ class ContaRepository(
                 shouldHave = item.optDouble("shouldHave", 0.0),
                 daysLeft = item.optInt("daysLeft", 0)
             )
-        }.sortedBy { it.daysLeft }
+        }.orEmpty().sortedBy { it.daysLeft }
         return AnnualExpensesSummary(
             items = items,
             monthly = response.optDouble("monthly", items.sumOf { it.monthly }),

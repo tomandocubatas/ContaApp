@@ -1,6 +1,8 @@
 package com.contaapp.android.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -90,33 +92,42 @@ fun BudgetsScreen(
             if (visibleBudgets.isNotEmpty()) {
                 item {
                     val accent = when {
-                        globalPct >= 100.0 -> ContaDanger
-                        globalPct >= 80.0 -> ContaWarning
-                        else -> ContaIncome
+                        globalPct >= 100.0 -> Color(0xFFFF8A80)
+                        globalPct >= 80.0 -> Color(0xFFFBBF24)
+                        else -> Color(0xFF2EE8B6)
                     }
+                    val heroBrush = androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(Color(0xFF06312E), Color(0xFF0B2038), Color(0xFF0C1524))
+                    )
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = ContaCardDefaults.elevation(),
-                        border = ContaCardDefaults.accentBorder(accent),
-                        shape = RoundedCornerShape(ContaRadius.xl),
+                        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.36f)),
+                        shape = RoundedCornerShape(24.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(heroBrush, RoundedCornerShape(24.dp))
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+                        ) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("Resumen global", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                                Text("RESUMEN GLOBAL", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                 StatusChip(percent(globalPct), accent)
                             }
                             Text(
                                 money(totalRemaining, state.privacyMode),
-                                color = if (totalRemaining >= 0.0) ContaIncome else ContaDanger,
-                                style = MaterialTheme.typography.headlineSmall,
+                                color = if (totalRemaining >= 0.0) Color(0xFF2EE8B6) else Color(0xFFFF8A80),
+                                style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Black
                             )
-                            Text("Disponible restante", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            Text("Disponible restante", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.bodySmall)
                             ProgressBar(progress = (globalPct / 100.0).coerceIn(0.0, 1.0), color = accent)
-                            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md), modifier = Modifier.fillMaxWidth()) {
-                                PulseLine("Presupuestado", money(totalBudgeted, state.privacyMode), ExecutiveBlue, Modifier.weight(1f))
-                                PulseLine("Gastado", money(totalSpent, state.privacyMode), ContaExpense, Modifier.weight(1f))
+                            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                                DarkMiniMetric("Presupuestado", money(totalBudgeted, state.privacyMode), Color(0xFF74B9FF), Modifier.weight(1f))
+                                DarkMiniMetric("Gastado", money(totalSpent, state.privacyMode), Color(0xFFFF8A80), Modifier.weight(1f))
                             }
                         }
                     }

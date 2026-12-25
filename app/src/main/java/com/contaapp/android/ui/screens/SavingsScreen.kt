@@ -1,6 +1,8 @@
 package com.contaapp.android.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -93,39 +95,48 @@ fun SavingsScreen(
 private fun EmergencyFundCard(emergency: EmergencyFundSummary, hidden: Boolean) {
     val pct = if (emergency.target > 0.0) (emergency.saved / emergency.target) * 100.0 else 0.0
     val accent = when {
-        pct >= 100.0 -> ContaIncome
-        pct >= 60.0 -> ContaWarning
-        else -> ContaDanger
+        pct >= 100.0 -> Color(0xFF2EE8B6)
+        pct >= 60.0 -> Color(0xFFFBBF24)
+        else -> Color(0xFFFF8A80)
     }
+    val heroBrush = androidx.compose.ui.graphics.Brush.linearGradient(
+        listOf(Color(0xFF07273C), Color(0xFF0B1E36), Color(0xFF0C1524))
+    )
     val coveredLabel = emergency.monthsCovered?.let {
         "${String.format(Locale("es", "ES"), "%.1f", it)} / ${emergency.targetMonths} meses"
     } ?: "Objetivo ${emergency.targetMonths} meses"
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = ContaCardDefaults.elevation(),
-        border = ContaCardDefaults.accentBorder(accent),
-        shape = RoundedCornerShape(ContaRadius.xl),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.36f)),
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(heroBrush, RoundedCornerShape(24.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+        ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Fondo de emergencia", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                Text("FONDO DE EMERGENCIA", color = Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 StatusChip(coveredLabel, accent)
             }
             Text(
                 money(emergency.saved, hidden, emergency.currency),
-                color = accent,
-                style = MaterialTheme.typography.headlineSmall,
+                color = Color.White,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Black
             )
             ProgressBar(progress = (pct / 100.0).coerceIn(0.0, 1.0), color = accent)
-            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md), modifier = Modifier.fillMaxWidth()) {
-                PulseLine("Objetivo", money(emergency.target, hidden, emergency.currency), ExecutiveBlue, Modifier.weight(1f))
-                PulseLine(
+            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                DarkMiniMetric("Objetivo", money(emergency.target, hidden, emergency.currency), Color(0xFF74B9FF), Modifier.weight(1f))
+                DarkMiniMetric(
                     if (emergency.missing > 0.0) "Falta" else "Estado",
                     if (emergency.missing > 0.0) money(emergency.missing, hidden, emergency.currency) else "Cubierto",
-                    if (emergency.missing > 0.0) ContaWarning else ContaIncome,
+                    if (emergency.missing > 0.0) Color(0xFFFBBF24) else Color(0xFF2EE8B6),
                     Modifier.weight(1f)
                 )
             }
@@ -133,7 +144,7 @@ private fun EmergencyFundCard(emergency: EmergencyFundSummary, hidden: Boolean) 
                 val basisLabel = if (emergency.basis.equals("fixed", true)) "gastos fijos" else "gasto medio total"
                 Text(
                     "Base mensual ($basisLabel): ${money(emergency.monthlyExpense, hidden, emergency.currency)}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color.White.copy(alpha = 0.72f),
                     style = MaterialTheme.typography.bodySmall
                 )
             }
