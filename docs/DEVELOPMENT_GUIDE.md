@@ -89,12 +89,14 @@ Deuda:
 
 Seguros:
 
-- `GET insurances/summary`
 - `GET insurances/all`
 - `GET insurances/{id}`
-- `GET insurances/expiring-soon`
 - `GET insurances/coverage-comparison`
-- `GET insurances/renewal-calendar`
+
+El resumen y el calendario de renovaciones se derivan de una unica respuesta de
+`insurances/all`, usando los estados vigentes y la prima anualizada que informa el
+backend. El detalle de un inmueble carga sus meses por ID y ejercicio mediante
+`properties/{id}/monthly-summary`; no reutiliza el cashflow mensual global.
 
 Alquileres:
 
@@ -108,10 +110,20 @@ Alquileres:
 
 La app maneja rangos visualmente inclusivos, pero no todos los endpoints interpretan igual `dateTo`.
 
-- `movements-global`: usa `dateTo` exclusivo. Android suma un dia con `exclusiveDateTo`.
+- `movements-global`: el contrato actual usa dias inclusivos (`T00:00:00Z` a `T23:59:59.999Z`). Lista y CSV comparten exactamente la misma query; no sumar un dia.
 - `dashboard/summary`, `dashboard/category-history` y rentals: usan fecha final inclusiva desde Android.
 
 Antes de cambiar filtros de fecha, revisar `exclusiveDateQuery`, `inclusiveDateQuery` y la bitacora de `docs/CHANGELOG.md`.
+
+### Consulta Completa Y CSV De Movimientos
+
+- `MovementQuery` recorre todas las paginas declaradas por la API, sin corte de diez paginas ni de mil filas. Comprueba ID repetidos, cambios de totales y paginas incompletas; si detecta inconsistencia no publica el resultado.
+- `pagination.total` y `totals` del listado son de toda la consulta y se mantienen por moneda. No sumar el endpoint de resumen agrupado como total general: esta limitado a 400 grupos.
+- Los grupos de ingresos/gastos recorren sus tipos reales y combinan sus totales sin mezclar monedas. Vinculados y duplicados se aplican despues de recorrer todos los resultados; sus importes usan categorias y cuentas actuales, incluido `excludeFromAccounting`.
+- La pantalla tiene `movementResult` independiente de la actividad reciente de Inicio. La cache completa conserva como maximo tres consultas en memoria; una respuesta antigua no sustituye un filtro nuevo.
+- El CSV vuelve a consultar el servidor con los filtros capturados al solicitarlo. Escribe filas por bloques, sin depender de `uiState.movements` ni del limite de 20.000 del endpoint de exportacion del backend. Usa fichero temporal y solo publica el `.csv` al terminar; un error no se anuncia como exito.
+- Si la privacidad esta activa, se confirma expresamente la exportacion de datos reales.
+- El login/2FA/refresh actual entrega el refresh token en `Set-Cookie`. `ApiClient.postSession` interpreta las cookies con OkHttp y normaliza la respuesta para que `SessionStore` lo conserve cifrado. El backend sigue admitiendo el refresh token en el cuerpo de renovacion para clientes nativos/legacy; no se mantiene una cookie global ni se debilita el servidor.
 
 ## Recetas De Cambio
 

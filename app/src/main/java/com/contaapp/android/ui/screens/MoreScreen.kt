@@ -53,7 +53,7 @@ fun MoreScreen(
         modifier = Modifier.fillMaxSize().padding(ContaSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
     ) {
-        item { SectionHeader(stringResource(R.string.more_mas_opciones), "navegacion completa") }
+        item { SectionHeader(stringResource(R.string.more_mas_opciones), "navegación completa") }
         item {
             MoreExecutiveCard(
                 balance = money(state.dashboard?.totalBalance ?: 0.0, state.privacyMode),
@@ -70,21 +70,23 @@ fun MoreScreen(
             )
         }
         if (query.isNotBlank()) {
-            items(searchResults.take(8)) { result ->
+            items(searchResults.take(25)) { result ->
                 MoreSearchResultRow(result = result, onOpen = onOpenResult)
             }
-            item { EmptyHint(searchResults.isEmpty(), "No hay coincidencias en la cache actual.") }
+            item { EmptyHint(searchResults.isEmpty(), "No hay coincidencias en la caché actual.") }
         }
         item { SectionTitle(stringResource(R.string.more_analisis_y_operaciones)) }
-        item { MoreRow(Tab.Charts, "Graficas por resumen, categorias, deuda y alquileres", onOpen) }
+        item { MoreRow(Tab.Budgets, "Límites, sobres y seguimiento de gasto por categoría", onOpen) }
+        item { MoreRow(Tab.Savings, "Fondo de emergencia, objetivos y gastos anuales apartados", onOpen) }
+        item { MoreRow(Tab.Charts, "Gráficas por resumen, categorías, deuda y alquileres", onOpen) }
         item { MoreRow(Tab.Agenda, "Pagos previstos, recurrentes, seguros y confirmaciones", onOpen) }
         item { MoreRow(Tab.Accounts, "Detalle por banco, cuenta y saldo disponible", onOpen) }
-        item { MoreRow(Tab.Movements, "Busqueda, filtros guardables y vinculaciones", onOpen) }
-        item { MoreRow(Tab.Debt, "Prestamos, financiaciones y proximos pagos", onOpen) }
-        item { MoreRow(Tab.Insurance, "Polizas, primas y renovaciones", onOpen) }
+        item { MoreRow(Tab.Movements, "Búsqueda, filtros guardables y vinculaciones", onOpen) }
+        item { MoreRow(Tab.Debt, "Préstamos, financiaciones y próximos pagos", onOpen) }
+        item { MoreRow(Tab.Insurance, "Pólizas, primas y renovaciones", onOpen) }
         item { MoreRow(Tab.Rentals, "Rentabilidad y cashflow por propiedad", onOpen) }
         item { SectionTitle(stringResource(R.string.more_sistema)) }
-        item { MoreRow(Tab.Settings, "Servidor, privacidad, cache y sesion", onOpen) }
+        item { MoreRow(Tab.Settings, "Servidor, privacidad, caché y sesión", onOpen) }
     }
 }
 
@@ -161,7 +163,7 @@ fun GlobalSearchCard(query: String, onQuery: (String) -> Unit, resultCount: Int)
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                if (query.isBlank()) "Movimientos, cuentas, deuda, seguros y alquileres" else "$resultCount coincidencias",
+                if (query.isBlank()) "Movimientos, cuentas, deuda, seguros, alquileres y agenda" else "$resultCount coincidencias",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -212,36 +214,46 @@ fun globalSearchResults(query: String, state: ContaUiState): List<MoreSearchResu
     return buildList {
         state.movements.filter {
             it.description.matchesTerm() || it.categoryName.matchesTerm() || it.accountName.matchesTerm()
-        }.take(5).forEach {
+        }.take(8).forEach {
             add(MoreSearchResult(it.description, "${it.date.take(10)} · ${it.categoryName ?: it.type} · ${money(it.amount, state.privacyMode)}", "Mov", Tab.Movements, it.id))
         }
         state.accounts.filter {
             it.accountName.matchesTerm() || it.bankName.matchesTerm()
-        }.take(4).forEach {
-            add(MoreSearchResult(it.accountName, "${it.bankName} · ${money(it.balance, state.privacyMode)}", "Cuenta", Tab.Accounts, it.id))
+        }.take(6).forEach {
+            add(MoreSearchResult(it.accountName, "${it.bankName} · ${money(it.balance, state.privacyMode, it.currency)}", "Cuenta", Tab.Accounts, it.id))
         }
         state.debtDetails.visibleDebtDetails().filter {
             it.name.matchesTerm() || it.entity.matchesTerm() || it.type.matchesTerm()
-        }.take(4).forEach {
+        }.take(6).forEach {
             add(MoreSearchResult(it.name, "${it.source} · ${it.entity} · ${money(it.pendingAmount, state.privacyMode)}", "Deuda", Tab.Debt, it.id))
         }
         state.expiringInsurances.visibleInsurancePolicies().filter {
             it.name.matchesTerm() || it.company.matchesTerm() || it.type.matchesTerm()
-        }.take(4).forEach {
+        }.take(6).forEach {
             add(MoreSearchResult(it.name.ifBlank { "Seguro" }, "${it.company ?: it.type} · ${money(it.annualPremium, state.privacyMode)}", "Seguro", Tab.Insurance, it.id))
         }
         state.rentalProperties.filter {
             it.name.matchesTerm()
-        }.take(4).forEach {
+        }.take(6).forEach {
             add(MoreSearchResult(it.name, "Cashflow ${money(it.profit, state.privacyMode)} · ${percent(it.profitability)}", "Alquiler", Tab.Rentals, it.id))
         }
         state.calendarMonth?.days.orEmpty()
             .flatMap { it.events }
             .filter { it.label.matchesTerm() || it.type.matchesTerm() }
-            .take(4)
+            .take(6)
             .forEach {
                 add(MoreSearchResult(it.label, "${it.date.take(10)} · ${money(if (it.direction == "income") kotlin.math.abs(it.amount) else -kotlin.math.abs(it.amount), state.privacyMode)}", "Agenda", Tab.Agenda, it.id))
             }
+        state.budgets.filter {
+            it.name.matchesTerm() || it.tag.matchesTerm()
+        }.take(6).forEach {
+            add(MoreSearchResult(it.name, "${money(it.totalSpent, state.privacyMode)} / ${money(it.totalBudgeted, state.privacyMode)}", "Presup.", Tab.Budgets, it.id))
+        }
+        state.savings.goals.filter {
+            it.name.matchesTerm() || it.accountName.matchesTerm()
+        }.take(6).forEach {
+            add(MoreSearchResult(it.name, "${money(it.saved, state.privacyMode, it.currency)} / ${money(it.targetAmount, state.privacyMode, it.currency)} (${percent(it.percentage)})", "Ahorro", Tab.Savings, it.id))
+        }
     }
 }
 

@@ -2,6 +2,9 @@
 
 package com.contaapp.android.ui.screens
 
+import com.contaapp.android.domain.RentalMonth
+
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import com.contaapp.android.ui.theme.ContaSpacing
 import com.contaapp.android.ui.theme.ContaRadius
@@ -45,6 +48,8 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -85,12 +90,14 @@ enum class Tab(val label: String, val shortLabel: String, @DrawableRes val iconR
     Agenda("Agenda", "Agenda", R.drawable.ic_calendar),
     Movements("Movimientos", "Movs", R.drawable.ic_receipt),
     Accounts("Cuentas", "Cuentas", R.drawable.ic_bank),
-    Charts("Graficas", "Grafs", R.drawable.ic_chart),
+    Charts("Gráficas", "Gráfs", R.drawable.ic_chart),
+    Budgets("Presupuestos", "Presup.", R.drawable.ic_receipt),
+    Savings("Ahorro", "Ahorro", R.drawable.ic_shield),
     Debt("Deuda", "Deuda", R.drawable.ic_credit_card),
     Insurance("Seguros", "Seguro", R.drawable.ic_shield),
     Rentals("Alquileres", "Alquiler", R.drawable.ic_home),
     Settings("Ajustes", "Ajustes", R.drawable.ic_settings),
-    More("Mas", "Mas", R.drawable.ic_menu)
+    More("Más", "Más", R.drawable.ic_menu)
 }
 
 private data class DetailTarget(val tab: Tab, val id: String?)
@@ -103,20 +110,57 @@ fun MainScaffold(
     onRefresh: () -> Unit,
     onHomeFiltersChanged: (MovementFilters) -> Unit,
     onChartFiltersChanged: (MovementFilters) -> Unit,
+    onRentalsFiltersChanged: (MovementFilters) -> Unit = onChartFiltersChanged,
+    onLoadBudgets: (Boolean) -> Unit = {},
+    onLoadSavings: (Boolean) -> Unit = {},
     onCalendarMonthChanged: (Int, Int) -> Unit,
+    onLoadRentalPropertyMonths: suspend (String, Int) -> List<RentalMonth>,
     onMovementFiltersChanged: (MovementFilters) -> Unit,
     onTogglePrivacy: () -> Unit,
     onToggleDarkMode: () -> Unit,
     onToggleDynamicColor: () -> Unit,
     onTogglePrivacyDefault: () -> Unit,
+    onAutoLockSecondsChanged: (Int) -> Unit = {},
     onCacheTtlChanged: (Int) -> Unit,
     onRefreshCacheEntry: (String) -> Unit,
     onClearCache: () -> Unit,
     onExportMovements: () -> Unit,
-    onShowAttentionNotification: () -> Unit
+    onShowAttentionNotification: () -> Unit,
+    onClearSnackbar: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableStateOf(Tab.Home) }
     var detailTarget by remember { mutableStateOf<DetailTarget?>(null) }
+    BackHandler(enabled = selectedTab != Tab.Home) {
+        selectedTab = Tab.Home
+    }
+    var showExportConfirmation by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(state.snackbarMessage) {
+        state.snackbarMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            onClearSnackbar()
+        }
+    }
+    val requestExport = {
+        if (state.privacyMode) showExportConfirmation = true else onExportMovements()
+    }
+    if (showExportConfirmation) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showExportConfirmation = false },
+            title = { Text(stringResource(R.string.movements_export_private_title)) },
+            text = { Text(stringResource(R.string.movements_export_private_message)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { showExportConfirmation = false; onExportMovements() }) {
+                    Text(stringResource(R.string.movements_export_csv))
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showExportConfirmation = false }) {
+                    Text(stringResource(R.string.movements_export_cancel))
+                }
+            }
+        )
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isTablet = maxWidth >= 720.dp
@@ -127,6 +171,7 @@ fun MainScaffold(
         }
 
         Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 AppTopBar(
                     selectedTab = selectedTab,
@@ -160,10 +205,11 @@ fun MainScaffold(
                         .weight(1f)
                 ) {
                     ErrorBanner(state.error, onRetry = onRefresh)
-                    val syncPhase = rememberSyncPhase(state.isLoading || state.isMovementsLoading || state.isCalendarLoading)
+                    val isSyncingAny = state.isLoading || state.isMovementsLoading || state.isCalendarLoading || state.isChartsLoading || state.isRentalsLoading || state.isBudgetsLoading || state.isSavingsLoading
+                    val syncPhase = rememberSyncPhase(isSyncingAny)
                     Box(Modifier.fillMaxWidth().weight(1f)) {
                     PullToRefreshBox(
-                        isRefreshing = state.isLoading || state.isMovementsLoading || state.isCalendarLoading,
+                        isRefreshing = isSyncingAny,
                         onRefresh = onRefresh,
                         modifier = Modifier.fillMaxSize(),
                         indicator = {}
@@ -178,6 +224,7 @@ fun MainScaffold(
                                 Tab.Movements -> MovementsScreen(
                                     state = state,
                                     onMovementFiltersChanged = onMovementFiltersChanged,
+                                    onExportMovements = requestExport,
                                     focusMovementId = detailTarget.takeIf { it?.tab == Tab.Movements }?.id,
                                     onFocusConsumed = { detailTarget = null }
                                 )
@@ -187,6 +234,16 @@ fun MainScaffold(
                                     onFocusConsumed = { detailTarget = null }
                                 )
                                 Tab.Charts -> ChartsScreen(state, onChartFiltersChanged)
+                                Tab.Budgets -> BudgetsScreen(
+                                    state = state,
+                                    onLoadBudgets = onLoadBudgets,
+                                    focusBudgetId = detailTarget.takeIf { it?.tab == Tab.Budgets }?.id,
+                                    onFocusConsumed = { detailTarget = null }
+                                )
+                                Tab.Savings -> SavingsScreen(
+                                    state = state,
+                                    onLoadSavings = onLoadSavings
+                                )
                                 Tab.Debt -> DebtScreen(
                                     state = state,
                                     focusDebtId = detailTarget.takeIf { it?.tab == Tab.Debt }?.id,
@@ -199,7 +256,8 @@ fun MainScaffold(
                                 )
                                 Tab.Rentals -> RentalsScreen(
                                     state = state,
-                                    onRentalsFiltersChanged = onChartFiltersChanged,
+                                    onRentalsFiltersChanged = onRentalsFiltersChanged,
+                                    onLoadPropertyMonths = onLoadRentalPropertyMonths,
                                     focusPropertyId = detailTarget.takeIf { it?.tab == Tab.Rentals }?.id,
                                     onFocusConsumed = { detailTarget = null }
                                 )
@@ -209,10 +267,11 @@ fun MainScaffold(
                                     onToggleDarkMode = onToggleDarkMode,
                                     onToggleDynamicColor = onToggleDynamicColor,
                                     onTogglePrivacyDefault = onTogglePrivacyDefault,
+                                    onAutoLockSecondsChanged = onAutoLockSecondsChanged,
                                     onCacheTtlChanged = onCacheTtlChanged,
                                     onRefreshCacheEntry = onRefreshCacheEntry,
                                     onClearCache = onClearCache,
-                                    onExportMovements = onExportMovements,
+                                    onExportMovements = requestExport,
                                     onShowAttentionNotification = onShowAttentionNotification,
                                     onLogout = onLogout
                                 )

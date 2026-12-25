@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import com.contaapp.android.ContaUiState
 import com.contaapp.android.data.MovementFilters
+import com.contaapp.android.domain.RentalMonth
 
 @Composable
 fun AppRoot(
@@ -22,17 +23,23 @@ fun AppRoot(
     onRefresh: () -> Unit,
     onHomeFiltersChanged: (MovementFilters) -> Unit,
     onChartFiltersChanged: (MovementFilters) -> Unit,
+    onRentalsFiltersChanged: (MovementFilters) -> Unit = onChartFiltersChanged,
+    onLoadBudgets: (Boolean) -> Unit = {},
+    onLoadSavings: (Boolean) -> Unit = {},
     onCalendarMonthChanged: (Int, Int) -> Unit,
+    onLoadRentalPropertyMonths: suspend (String, Int) -> List<RentalMonth>,
     onMovementFiltersChanged: (MovementFilters) -> Unit,
     onTogglePrivacy: () -> Unit,
     onToggleDarkMode: () -> Unit,
     onToggleDynamicColor: () -> Unit,
     onTogglePrivacyDefault: () -> Unit,
+    onAutoLockSecondsChanged: (Int) -> Unit = {},
     onCacheTtlChanged: (Int) -> Unit,
     onRefreshCacheEntry: (String) -> Unit,
     onClearCache: () -> Unit,
     onExportMovements: () -> Unit,
-    onShowAttentionNotification: () -> Unit
+    onShowAttentionNotification: () -> Unit,
+    onClearSnackbar: () -> Unit = {}
 ) {
     Crossfade(
         targetState = when {
@@ -51,17 +58,23 @@ fun AppRoot(
                 onRefresh = onRefresh,
                 onHomeFiltersChanged = onHomeFiltersChanged,
                 onChartFiltersChanged = onChartFiltersChanged,
+                onRentalsFiltersChanged = onRentalsFiltersChanged,
+                onLoadBudgets = onLoadBudgets,
+                onLoadSavings = onLoadSavings,
                 onCalendarMonthChanged = onCalendarMonthChanged,
+                onLoadRentalPropertyMonths = onLoadRentalPropertyMonths,
                 onMovementFiltersChanged = onMovementFiltersChanged,
                 onTogglePrivacy = onTogglePrivacy,
                 onToggleDarkMode = onToggleDarkMode,
                 onToggleDynamicColor = onToggleDynamicColor,
                 onTogglePrivacyDefault = onTogglePrivacyDefault,
+                onAutoLockSecondsChanged = onAutoLockSecondsChanged,
                 onCacheTtlChanged = onCacheTtlChanged,
                 onRefreshCacheEntry = onRefreshCacheEntry,
                 onClearCache = onClearCache,
                 onExportMovements = onExportMovements,
-                onShowAttentionNotification = onShowAttentionNotification
+                onShowAttentionNotification = onShowAttentionNotification,
+                onClearSnackbar = onClearSnackbar
             )
         }
     }

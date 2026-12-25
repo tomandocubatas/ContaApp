@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -8,9 +10,19 @@ plugins {
 fun apiBaseUrl(property: String, fallback: String): String =
     "\"${providers.gradleProperty(property).getOrElse(fallback)}\""
 
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) file.inputStream().use(::load)
+}
+
+fun signingProp(name: String): String? =
+    providers.gradleProperty(name).orNull
+        ?: localProps.getProperty(name)
+        ?: System.getenv(name)
+
 // Versión semántica: fix -> patch, mejora -> minor, cambio incompatible -> major.
 val appVersionMajor = 0
-val appVersionMinor = 25
+val appVersionMinor = 28
 val appVersionPatch = 0
 val appVersionName = "$appVersionMajor.$appVersionMinor.$appVersionPatch"
 
@@ -34,6 +46,27 @@ android {
 
     }
 
+    val releaseStorePath = signingProp("contaStoreFile")
+    val releaseStorePassword = signingProp("contaStorePassword")
+    val releaseKeyAlias = signingProp("contaKeyAlias")
+    val releaseKeyPassword = signingProp("contaKeyPassword")
+    val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank() &&
+        rootProject.file(releaseStorePath).isFile
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(releaseStorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -41,8 +74,12 @@ android {
             buildConfigField("String", "API_BASE_URL", apiBaseUrl("contaApiBaseUrlDebug", "http://10.0.2.2:4000/api/"))
         }
         release {
-            buildConfigField("String", "API_BASE_URL", apiBaseUrl("contaApiBaseUrl", "https://10.0.2.2:4000/api/"))
+            buildConfigField("String", "API_BASE_URL", apiBaseUrl("contaApiBaseUrl", ""))
             isMinifyEnabled = true
+            isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

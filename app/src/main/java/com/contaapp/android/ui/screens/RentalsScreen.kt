@@ -8,6 +8,8 @@ import com.contaapp.android.ui.theme.ContaSpacing
 import com.contaapp.android.ui.theme.ContaRadius
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -47,12 +49,15 @@ import com.contaapp.android.ContaUiState
 import com.contaapp.android.R
 import com.contaapp.android.data.MovementFilters
 import com.contaapp.android.domain.RentalProperty
+import com.contaapp.android.domain.RentalMonth
+import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 
 @Composable
 fun RentalsScreen(
     state: ContaUiState,
     onRentalsFiltersChanged: (MovementFilters) -> Unit,
+    onLoadPropertyMonths: suspend (String, Int) -> List<RentalMonth>,
     focusPropertyId: String? = null,
     onFocusConsumed: () -> Unit = {}
 ) {
@@ -135,9 +140,11 @@ fun RentalsScreen(
     }
 
     selectedProperty?.let { property ->
-        RentalPropertyDetailDialog(
+        RentalPropertyDetail(
             property = property,
-            months = state.rentalMonths,
+            year = year,
+            refreshTick = state.refreshTick,
+            onLoadMonths = onLoadPropertyMonths,
             hidden = state.privacyMode,
             onDismiss = { selectedProperty = null }
         )
@@ -236,9 +243,62 @@ fun RentalPropertyRow(property: RentalProperty, hidden: Boolean, onClick: () -> 
 }
 
 @Composable
+private fun RentalPropertyDetail(
+    property: RentalProperty,
+    year: Int,
+    refreshTick: Long,
+    onLoadMonths: suspend (String, Int) -> List<RentalMonth>,
+    hidden: Boolean,
+    onDismiss: () -> Unit
+) {
+    var months by remember(property.id, year, refreshTick) { mutableStateOf<List<RentalMonth>>(emptyList()) }
+    var isLoading by remember(property.id, year, refreshTick) { mutableStateOf(true) }
+    var error by remember(property.id, year, refreshTick) { mutableStateOf<String?>(null) }
+    var retryTick by remember { mutableIntStateOf(0) }
+    val failureMessage = stringResource(R.string.rentals_property_months_failed)
+    LaunchedEffect(property.id, year, refreshTick, retryTick) {
+        isLoading = true
+        error = null
+        months = emptyList()
+        try {
+            months = onLoadMonths(property.id, year)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failureMessage
+        } finally {
+            isLoading = false
+        }
+    }
+    // Los totales y el mejor/peor mes salen de la misma propiedad y ejercicio.
+    val income = months.sumOf { it.income }
+    val expense = months.sumOf { it.expense }
+    val profit = months.sumOf { it.profit }
+    RentalPropertyDetailDialog(
+        property = property.copy(
+            income = income,
+            expense = expense,
+            profit = profit,
+            profitability = if (income > 0) profit / income * 100 else 0.0
+        ),
+        year = year,
+        months = months,
+        isLoading = isLoading,
+        error = error,
+        onRetry = { retryTick++ },
+        hidden = hidden,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
 fun RentalPropertyDetailDialog(
     property: RentalProperty,
+    year: Int,
     months: List<com.contaapp.android.domain.RentalMonth>,
+    isLoading: Boolean,
+    error: String?,
+    onRetry: () -> Unit,
     hidden: Boolean,
     onDismiss: () -> Unit
 ) {
@@ -251,71 +311,86 @@ fun RentalPropertyDetailDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.rentals_cerrar)) }
         },
-        title = { Text(property.name.ifBlank { "Propiedad" }) },
+        title = { Text("${property.name.ifBlank { "Propiedad" }} · $year") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)),
-                    shape = RoundedCornerShape(ContaRadius.xl)
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md), verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                Modifier.size(50.dp).background(accent.copy(alpha = 0.14f), RoundedCornerShape(ContaRadius.lg)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(painterResource(R.drawable.ic_home), contentDescription = null, tint = accent, modifier = Modifier.size(26.dp))
-                            }
-                            Column(Modifier.weight(1f)) {
-                                Text(stringResource(R.string.rentals_cashflow_anual), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                                Text(money(property.profit, hidden), color = accent, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
-                            }
-                            StatusChip(percent(property.profitability), accent)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                            LightHeroMiniMetric(stringResource(R.string.rentals_ingresos), money(property.income, hidden), ContaIncome, Modifier.weight(1f))
-                            LightHeroMiniMetric(stringResource(R.string.rentals_gastos), money(property.expense, hidden), ContaExpense, Modifier.weight(1f))
-                        }
-                        ProgressBar(progress = property.income.takeIf { it > 0.0 }?.let { (property.profit / it).coerceIn(0.0, 1.0) } ?: 0.0, color = accent)
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
+            ) {
+                when {
+                    isLoading -> SkeletonCard(lines = 4)
+                    error != null -> {
+                        Text(error, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = onRetry) { Text(stringResource(R.string.rentals_property_months_retry)) }
                     }
-                }
-                if (bestMonth != null || worstMonth != null) {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-                        shape = RoundedCornerShape(ContaRadius.lg)
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
-                            bestMonth?.let { DetailLine(stringResource(R.string.rentals_mejor_mes), "${it.monthName} · ${money(it.profit, hidden)}") }
-                            worstMonth?.let { DetailLine(stringResource(R.string.rentals_mes_mas_flojo), "${it.monthName} · ${money(it.profit, hidden)}") }
-                        }
-                    }
-                }
-                if (activeMonths.isNotEmpty()) {
-                    Text(stringResource(R.string.rentals_detalle_mensual), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                    activeMonths.take(6).forEach { month ->
+                    else -> {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            shape = RoundedCornerShape(ContaRadius.md),
-                            modifier = Modifier.fillMaxWidth()
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)),
+                            shape = RoundedCornerShape(ContaRadius.xl)
                         ) {
-                            Column(Modifier.fillMaxWidth().padding(ContaSpacing.sm), verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(month.monthName, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                                    Text(money(month.profit, hidden), color = if (month.profit >= 0.0) ContaIncome else ContaDanger, fontWeight = FontWeight.Black)
+                            Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        Modifier.size(50.dp).background(accent.copy(alpha = 0.14f), RoundedCornerShape(ContaRadius.lg)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(painterResource(R.drawable.ic_home), contentDescription = null, tint = accent, modifier = Modifier.size(26.dp))
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.rentals_cashflow_anual), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                                        Text(money(property.profit, hidden), color = accent, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
+                                    }
+                                    StatusChip(percent(property.profitability), accent)
                                 }
-                                Text(
-                                    "Ingresos ${money(month.income, hidden)} · gastos ${money(month.expense, hidden)}",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                                month.categories.take(3).forEach { category ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(category.categoryName, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                        Text(money(category.total, hidden), color = ContaExpense, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                                    LightHeroMiniMetric(stringResource(R.string.rentals_ingresos), money(property.income, hidden), ContaIncome, Modifier.weight(1f))
+                                    LightHeroMiniMetric(stringResource(R.string.rentals_gastos), money(property.expense, hidden), ContaExpense, Modifier.weight(1f))
+                                }
+                                ProgressBar(progress = property.income.takeIf { it > 0.0 }?.let { (property.profit / it).coerceIn(0.0, 1.0) } ?: 0.0, color = accent)
+                            }
+                        }
+                        if (bestMonth != null || worstMonth != null) {
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
+                                shape = RoundedCornerShape(ContaRadius.lg)
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
+                                    bestMonth?.let { DetailLine(stringResource(R.string.rentals_mejor_mes), "${it.monthName} · ${money(it.profit, hidden)}") }
+                                    worstMonth?.let { DetailLine(stringResource(R.string.rentals_mes_mas_flojo), "${it.monthName} · ${money(it.profit, hidden)}") }
+                                }
+                            }
+                        }
+                        if (activeMonths.isNotEmpty()) {
+                            Text(stringResource(R.string.rentals_detalle_mensual), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                            activeMonths.forEach { month ->
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                    shape = RoundedCornerShape(ContaRadius.md),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(ContaSpacing.sm), verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(month.monthName, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                                            Text(money(month.profit, hidden), color = if (month.profit >= 0.0) ContaIncome else ContaDanger, fontWeight = FontWeight.Black)
+                                        }
+                                        Text(
+                                            "Ingresos ${money(month.income, hidden)} · gastos ${money(month.expense, hidden)}",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                        month.categories.take(3).forEach { category ->
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text(category.categoryName, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                                Text(money(category.total, hidden), color = ContaExpense, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
                                     }
                                 }
                             }
+                        }
+                        if (activeMonths.isEmpty()) {
+                            EmptyHint(true, stringResource(R.string.rentals_property_months_empty))
                         }
                     }
                 }

@@ -3,12 +3,15 @@ package com.contaapp.android.core.notifications
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.contaapp.android.MainActivity
 import com.contaapp.android.R
 import com.contaapp.android.core.cache.FinancialSnapshot
 import java.time.LocalDate
@@ -36,6 +39,16 @@ class AttentionNotifier(private val context: Context) {
                 date != null && !date.isAfter(LocalDate.now().plusDays(30))
         } ?: 0
 
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            context,
+            ATTENTION_ID,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_shield)
             .setContentTitle(context.getString(R.string.notification_title))
@@ -44,6 +57,8 @@ class AttentionNotifier(private val context: Context) {
                 NotificationCompat.BigTextStyle()
                     .bigText(context.getString(R.string.notification_big_text, pendingMovements, debtAlerts, insuranceAlerts))
             )
+            .setContentIntent(contentPendingIntent)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .build()

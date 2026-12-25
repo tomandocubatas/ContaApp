@@ -31,7 +31,21 @@ data class CategoryOption(
     val name: String,
     val color: String?,
     val icon: String?,
-    val type: String
+    val type: String,
+    val excludeFromAccounting: Boolean = false
+)
+
+data class MovementTotal(
+    val currency: String,
+    val count: Int,
+    val income: Double,
+    val expense: Double,
+    val net: Double
+)
+
+data class MovementResult(
+    val items: List<Movement>,
+    val totals: List<MovementTotal>
 )
 
 data class BankAccountBalance(
@@ -196,4 +210,81 @@ data class CalendarEvent(
     val direction: String,
     val sourceId: String,
     val confirmed: Boolean
+)
+
+data class BudgetCategoryProgress(
+    val categoryId: String,
+    val categoryName: String,
+    val budgetedAmount: Double,
+    val spentAmount: Double,
+    val percentageUsed: Double,
+    val status: String,
+    val reservedAmount: Double = 0.0
+)
+
+data class BudgetItem(
+    val id: String,
+    val name: String,
+    val description: String?,
+    val startDate: String,
+    val endDate: String,
+    val status: String,
+    val method: String,
+    val tag: String?,
+    val totalBudgeted: Double,
+    val totalSpent: Double,
+    val alertThreshold1: Double,
+    val alertThreshold2: Double,
+    val categories: List<BudgetCategoryProgress> = emptyList()
+)
+
+data class SavingsGoalItem(
+    val id: String,
+    val name: String,
+    val targetAmount: Double,
+    val targetDate: String?,
+    val accountName: String?,
+    val currency: String,
+    val saved: Double,
+    val left: Double,
+    val percentage: Double,
+    val monthsLeft: Int?,
+    val monthlyNeeded: Double?,
+    val monthlyPace: Double,
+    val estimatedDate: String?,
+    val status: String
+)
+
+data class EmergencyFundSummary(
+    val currency: String,
+    val targetMonths: Int,
+    val saved: Double,
+    val target: Double,
+    val monthlyExpense: Double,
+    val basis: String,
+    val monthsCovered: Double?,
+    val missing: Double
+)
+
+data class AnnualExpenseItem(
+    val id: String,
+    val name: String,
+    val amount: Double,
+    val nextDate: String,
+    val monthly: Double,
+    val shouldHave: Double,
+    val daysLeft: Int
+)
+
+data class AnnualExpensesSummary(
+    val items: List<AnnualExpenseItem> = emptyList(),
+    val monthly: Double = 0.0,
+    val shouldHave: Double = 0.0
+)
+
+data class SavingsOverview(
+    val goals: List<SavingsGoalItem> = emptyList(),
+    val emergency: EmergencyFundSummary? = null,
+    val annual: AnnualExpensesSummary = AnnualExpensesSummary(),
+    val loaded: Boolean = false
 )

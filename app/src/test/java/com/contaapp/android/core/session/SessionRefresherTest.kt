@@ -102,4 +102,36 @@ class SessionRefresherTest {
             assertEquals(503, error.statusCode)
         }
     }
+
+    @Test
+    fun concurrentUnauthorizedCalls_refreshOnlyOnce() {
+        val refreshCount = java.util.concurrent.atomic.AtomicInteger(0)
+        val latch = java.util.concurrent.CountDownLatch(4)
+        val sharedRefresher = SessionRefresher(
+            refresh = {
+                refreshCount.incrementAndGet()
+                Thread.sleep(60)
+                session.copy(accessToken = "fresh", refreshToken = "r2")
+            },
+            save = { saved = it }
+        )
+        val executor = java.util.concurrent.Executors.newFixedThreadPool(4)
+        try {
+            val futures = (1..4).map { idx ->
+                executor.submit<String> {
+                    latch.countDown()
+                    latch.await()
+                    sharedRefresher.run(session) { token ->
+                        if (token == "old") throw ApiException(401, "caducado")
+                        "ok-$idx-$token"
+                    }
+                }
+            }
+            val results = futures.map { it.get() }
+            assertEquals(1, refreshCount.get())
+            assertTrue(results.all { it.endsWith("-fresh") })
+        } finally {
+            executor.shutdownNow()
+        }
+    }
 }

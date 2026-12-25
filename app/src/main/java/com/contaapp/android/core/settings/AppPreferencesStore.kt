@@ -32,6 +32,13 @@ class AppPreferencesStore(context: Context) {
         prefs.edit().putInt("cacheTtlMinutes", minutes.coerceAtLeast(1)).apply()
     }
 
+    /** Segundos en segundo plano antes de pedir biometría: 0=inmediato, -1=nunca, >0=segundos. */
+    fun autoLockSeconds(): Int = prefs.getInt("autoLockSeconds", 60)
+
+    fun setAutoLockSeconds(seconds: Int) {
+        prefs.edit().putInt("autoLockSeconds", seconds).apply()
+    }
+
     fun getString(key: String, defaultValue: String): String {
         return prefs.getString(key, defaultValue) ?: defaultValue
     }

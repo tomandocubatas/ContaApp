@@ -1494,7 +1494,7 @@ fun dayHeaderLabel(rawDate: String): String {
 
 /** Cabecera de grupo con fondo opaco para usarla como `stickyHeader`: etiqueta, número de elementos y total con signo. */
 @Composable
-fun DayHeader(label: String, count: Int, total: Double, hidden: Boolean, modifier: Modifier = Modifier) {
+fun DayHeader(label: String, count: Int, total: Double, hidden: Boolean, modifier: Modifier = Modifier, currency: String = "EUR") {
     Row(
         modifier
             .fillMaxWidth()
@@ -1507,6 +1507,6 @@ fun DayHeader(label: String, count: Int, total: Double, hidden: Boolean, modifie
             Text(label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
             Text("$count ${if (count == 1) "elemento" else "elementos"}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
         }
-        StatusChip(signedMoney(total, hidden), if (total >= 0.0) ContaIncome else ContaDanger)
+        StatusChip(signedMoney(total, hidden, currency), if (total >= 0.0) ContaIncome else ContaDanger)
     }
 }

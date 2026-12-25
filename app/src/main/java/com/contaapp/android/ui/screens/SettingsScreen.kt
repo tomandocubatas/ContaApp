@@ -42,6 +42,7 @@ fun SettingsScreen(
     onToggleDarkMode: () -> Unit,
     onToggleDynamicColor: () -> Unit,
     onTogglePrivacyDefault: () -> Unit,
+    onAutoLockSecondsChanged: (Int) -> Unit = {},
     onCacheTtlChanged: (Int) -> Unit,
     onRefreshCacheEntry: (String) -> Unit,
     onClearCache: () -> Unit,
@@ -89,6 +90,12 @@ fun SettingsScreen(
                     onChange = onTogglePrivacyDefault
                 )
             }
+            item {
+                AutoLockCard(
+                    selectedSeconds = state.autoLockSeconds,
+                    onSelected = onAutoLockSecondsChanged
+                )
+            }
             item { SectionHeader(stringResource(R.string.settings_datos)) }
             item {
                 CacheTtlCard(
@@ -110,7 +117,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_datos_y_cache),
                     detail = "Refresca datos, exporta movimientos o limpia el snapshot offline",
                     primary = "Actualizar",
-                    secondary = "Exportar CSV",
+                    secondary = if (state.isExportingMovements) "Exportando..." else if (state.movementQueryFilters == null) "Exportar todos CSV" else "Exportar ultima consulta CSV",
                     danger = "Borrar cache",
                     onPrimary = onRefresh,
                     onSecondary = onExportMovements,
@@ -134,6 +141,38 @@ fun SettingsScreen(
             item {
                 state.lastExportPath?.let {
                     StatusNote(stringResource(R.string.settings_ultima_exportacion), it)
+                }
+                if (state.isExportingMovements) {
+                    InlineLoading(stringResource(R.string.movements_export_progress, state.exportLoadedCount, state.exportTotalCount))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AutoLockCard(selectedSeconds: Int, onSelected: (Int) -> Unit) {
+    val options = listOf(
+        0 to "Inmediato",
+        60 to "1 min",
+        300 to "5 min",
+        -1 to "Nunca"
+    )
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
+        shape = RoundedCornerShape(ContaRadius.xl)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
+            Text("Bloqueo automático en segundo plano", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                "Vuelve a pedir biometría o PIN al regresar a ContaApp tras salir de la aplicación.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs), modifier = Modifier.fillMaxWidth()) {
+                options.forEach { (seconds, label) ->
+                    FilterButton(label, selectedSeconds == seconds) { onSelected(seconds) }
                 }
             }
         }

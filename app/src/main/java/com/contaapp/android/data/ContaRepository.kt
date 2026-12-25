@@ -3,7 +3,11 @@ package com.contaapp.android.data
 import com.contaapp.android.core.AppConfig
 import com.contaapp.android.core.network.ApiClient
 import com.contaapp.android.core.network.ApiException
+import com.contaapp.android.domain.AnnualExpenseItem
+import com.contaapp.android.domain.AnnualExpensesSummary
 import com.contaapp.android.domain.BankAccountBalance
+import com.contaapp.android.domain.BudgetCategoryProgress
+import com.contaapp.android.domain.BudgetItem
 import com.contaapp.android.domain.CalendarDay
 import com.contaapp.android.domain.CalendarEvent
 import com.contaapp.android.domain.CalendarMonth
@@ -14,16 +18,16 @@ import com.contaapp.android.domain.ChartsSnapshot
 import com.contaapp.android.domain.DashboardSummary
 import com.contaapp.android.domain.DebtDetail
 import com.contaapp.android.domain.DebtSummary
+import com.contaapp.android.domain.EmergencyFundSummary
 import com.contaapp.android.domain.FinancialSeriesPoint
 import com.contaapp.android.domain.InsuranceCoverage
-import com.contaapp.android.domain.InsuranceRenewal
-import com.contaapp.android.domain.InsuranceSummary
 import com.contaapp.android.domain.InsurancePolicy
 import com.contaapp.android.domain.Movement
 import com.contaapp.android.domain.RentalProperty
 import com.contaapp.android.domain.RentalMonth
 import com.contaapp.android.domain.RentalCategoryMonth
 import com.contaapp.android.domain.RentalSummary
+import com.contaapp.android.domain.SavingsGoalItem
 import com.contaapp.android.domain.UserSession
 import org.json.JSONArray
 import org.json.JSONObject
@@ -35,7 +39,7 @@ class ContaRepository(
     private val api: ApiClient
 ) {
     fun login(email: String, password: String): UserSession {
-        val response = api.post(
+        val response = api.postSession(
             path = "auth/login",
             body = JSONObject()
                 .put("email", email)
@@ -63,7 +67,7 @@ class ContaRepository(
     }
 
     fun verifyTwoFactor(pendingToken: String, code: String): UserSession {
-        val response = api.post(
+        val response = api.postSession(
             path = "auth/2fa/verify",
             body = JSONObject()
                 .put("pendingToken", pendingToken)
@@ -87,8 +91,16 @@ class ContaRepository(
         api.get("health")
     }
 
+    fun logout(accessToken: String, refreshToken: String) {
+        api.post(
+            path = "auth/logout",
+            body = JSONObject().put("refreshToken", refreshToken),
+            token = accessToken
+        )
+    }
+
     fun refresh(refreshToken: String): UserSession {
-        val response = api.post(
+        val response = api.postSession(
             path = "auth/refresh",
             body = JSONObject().put("refreshToken", refreshToken)
         )
@@ -157,58 +169,66 @@ class ContaRepository(
                 name = item.optString("name", "Sin categoria"),
                 color = item.optString("color").takeIf { it.isNotBlank() && it != "null" },
                 icon = item.optString("icon").takeIf { it.isNotBlank() && it != "null" },
-                type = item.optString("type")
+                type = item.optString("type"),
+                excludeFromAccounting = item.optBoolean("excludeFromAccounting")
             )
         }.sortedWith(compareBy<CategoryOption> { it.type }.thenBy { it.name.lowercase() })
     }
 
     fun movements(token: String, filters: MovementFilters = MovementFilters()): List<Movement> {
-        if (filters.type == MovementTypeGroups.Income) {
-            return movementTypeValues(filters.type)
-                .flatMap { type -> movements(token, filters.copy(type = type)) }
-                .distinctBy { it.id }
-                .sortedByDescending { it.date }
-                .take(AppConfig.MOVEMENTS_PAGE_SIZE * AppConfig.MOVEMENTS_MAX_PAGES)
-        }
-        if (filters.type == MovementTypeGroups.Expense) {
-            return movementTypeValues(filters.type)
-                .flatMap { type -> movements(token, filters.copy(type = type)) }
-                .distinctBy { it.id }
-                .sortedByDescending { it.date }
-                .take(AppConfig.MOVEMENTS_PAGE_SIZE * AppConfig.MOVEMENTS_MAX_PAGES)
-        }
-        val items = mutableListOf<JSONObject>()
-        for (page in 1..AppConfig.MOVEMENTS_MAX_PAGES) {
-            val result = movementsPage(token, filters, page)
-            items += result.items
-            // El backend limita el tamaño de pagina: manda totalPages, no el tamaño pedido.
-            val lastPage = result.totalPages?.let { page >= it } ?: (result.items.size < AppConfig.MOVEMENTS_PAGE_SIZE)
-            if (lastPage || result.items.isEmpty()) break
-        }
-        return items.map { it.toMovement() }
+        return movementResult(token, filters).items
     }
 
-    private class MovementsPage(val items: List<JSONObject>, val totalPages: Int?)
+    fun recentMovements(token: String, filters: MovementFilters = MovementFilters()): List<Movement> {
+        val rows = movementsPage(token, filters, 1).getJSONArray("data")
+        return (0 until rows.length()).map { rows.getJSONObject(it).toMovement() }
+    }
 
-    private fun movementsPage(token: String, filters: MovementFilters, page: Int): MovementsPage {
+    fun movementResult(
+        token: String,
+        filters: MovementFilters,
+        progress: (Int, Int) -> Unit = { _, _ -> }
+    ): com.contaapp.android.domain.MovementResult {
+        val local = filters.onlyLinked || filters.onlyDuplicates
+        return movementQuery(token).read(
+            filters,
+            if (local) categories(token) else emptyList(),
+            if (local) accountBalances(token) else emptyList(),
+            progress
+        )
+    }
+
+    fun exportMovementsCsv(
+        token: String,
+        filters: MovementFilters,
+        writer: java.io.Writer,
+        progress: (Int, Int) -> Unit = { _, _ -> }
+    ): Int {
+        return movementQuery(token).exportCsv(filters, writer, categories(token), accountBalances(token), progress)
+    }
+
+    private fun movementQuery(token: String) = MovementQuery(
+        fetch = { filters, page -> movementsPage(token, filters, page) },
+        map = { it.toMovement() }
+    )
+
+    private fun movementsPage(token: String, filters: MovementFilters, page: Int): JSONObject {
         val query = buildList {
             add("page=$page")
             add("limit=${AppConfig.MOVEMENTS_PAGE_SIZE}")
             add("sortBy=date")
             add("sortDir=desc")
             if (filters.text.isNotBlank()) add("text=${filters.text.urlEncode()}")
-            if (filters.type != null) add("type=${filters.type}")
+            if (filters.type != null) add("type=${filters.type.urlEncode()}")
             if (filters.reviewed != null) add("reviewed=${filters.reviewed}")
             if (filters.dateFrom != null) add("dateFrom=${filters.dateFrom.urlEncode()}")
-            if (filters.dateTo != null) add("dateTo=${filters.dateTo.exclusiveDateTo().urlEncode()}")
+            if (filters.dateTo != null) add("dateTo=${filters.dateTo.urlEncode()}")
             if (filters.accountId != null) add("accountId=${filters.accountId.urlEncode()}")
             if (filters.categoryId != null) add("categoryId=${filters.categoryId.urlEncode()}")
             if (filters.minAmount != null) add("amountMin=${filters.minAmount}")
             if (filters.maxAmount != null) add("amountMax=${filters.maxAmount}")
         }.joinToString("&")
-        val response = api.get("movements-global?$query", token)
-        val totalPages = response.optJSONObject("pagination")?.takeIf { it.has("totalPages") }?.optInt("totalPages")
-        return MovementsPage(response.firstArray("data", "movements").mapObjects { it }, totalPages)
+        return api.get("movements-global?$query", token)
     }
 
     private fun JSONObject.toMovement(): Movement {
@@ -266,31 +286,14 @@ class ContaRepository(
         )
     }
 
-    fun insurances(token: String): InsuranceSummary {
-        val response = api.get("insurances/summary", token)
-        val data = response.optJSONObject("data") ?: response
-        return InsuranceSummary(
-            activeCount = data.optInt("activeInsurances"),
-            annualPremium = data.optDouble("totalAnnualPremium", 0.0),
-            expiringSoon = data.optInt("expiringSoon")
-        )
-    }
-
-    fun expiringInsurances(token: String): List<InsurancePolicy> {
-        val response = api.get("insurances/expiring-soon?days=${AppConfig.EXPIRING_INSURANCE_DAYS}", token)
-        val items = response.firstArray("data")
-        return items.mapObjects { item -> item.toInsurancePolicy() }
+    fun insuranceOverview(token: String, today: LocalDate = LocalDate.now()): InsuranceOverview {
+        return buildInsuranceOverview(insurancePolicies(token), today)
     }
 
     fun insurancePolicies(token: String): List<InsurancePolicy> {
         val response = api.get("insurances/all", token)
-        val items = response.firstArray("data", "items", "insurances")
+        val items = response.getJSONArray("data")
         return items.mapObjects { item -> item.toInsurancePolicy() }
-            .map { policy ->
-                policy.id.takeIf { it.isNotBlank() }
-                    ?.let { id -> runCatching { insurancePolicy(token, id) }.getOrDefault(policy) }
-                    ?: policy
-            }
     }
 
     fun insurancePolicy(token: String, id: String): InsurancePolicy {
@@ -307,18 +310,6 @@ class ContaRepository(
                 maxCoverage = item.optDouble("maxCoverage", 0.0),
                 totalPremium = item.optDouble("totalPremium", 0.0),
                 ratio = item.optDouble("ratio", 0.0)
-            )
-        }
-    }
-
-    fun insuranceRenewals(token: String): List<InsuranceRenewal> {
-        val response = api.get("insurances/renewal-calendar", token)
-        return response.firstArray("data", "items").mapObjects { item ->
-            val policies = item.optJSONArray("insurances")
-            InsuranceRenewal(
-                date = item.optString("date"),
-                count = policies?.length() ?: item.optInt("count"),
-                names = policies?.mapObjects { policy -> policy.optString("name", "Seguro") }.orEmpty()
             )
         }
     }
@@ -441,9 +432,10 @@ class ContaRepository(
     }
 
     fun rentalPropertyMonths(token: String, propertyId: String, year: Int): List<RentalMonth> {
-        val response = api.get("properties/$propertyId/monthly-summary?year=$year", token)
+        require(propertyId.isNotBlank()) { "Falta el identificador del inmueble" }
+        val response = api.get("properties/${propertyId.urlEncode()}/monthly-summary?year=$year", token)
         val data = response.optJSONObject("data") ?: response
-        return data.firstArray("months").mapObjects { item ->
+        return data.getJSONArray("months").mapObjects { item ->
             RentalMonth(
                 month = item.optInt("month"),
                 monthName = item.optString("monthName", item.optString("month")),
@@ -484,9 +476,107 @@ class ContaRepository(
         )
     }
 
+    fun budgets(token: String): List<BudgetItem> {
+        val items = flexibleArray("budgets", token)
+        return items.mapObjects { item ->
+            val categories = item.optJSONArray("categories").mapObjects { cat ->
+                val budgeted = cat.optDouble("limit", cat.optDouble("budgetedAmount", 0.0))
+                val spent = cat.optDouble("used", cat.optDouble("spentAmount", 0.0))
+                val pct = if (cat.has("percentageUsed") && !cat.isNull("percentageUsed")) {
+                    cat.optDouble("percentageUsed", 0.0)
+                } else if (budgeted > 0.0) {
+                    (spent / budgeted) * 100.0
+                } else {
+                    0.0
+                }
+                BudgetCategoryProgress(
+                    categoryId = cat.optString("categoryId"),
+                    categoryName = cat.optString("categoryName", "Sin categoría"),
+                    budgetedAmount = budgeted,
+                    spentAmount = spent,
+                    percentageUsed = pct,
+                    status = cat.optString("status", "ok"),
+                    reservedAmount = cat.optDouble("reservedAmount", 0.0)
+                )
+            }.sortedByDescending { it.percentageUsed }
+
+            BudgetItem(
+                id = item.optString("_id", item.optString("id")),
+                name = item.optString("name", "Presupuesto"),
+                description = item.optString("description").takeIf { it.isNotBlank() && it != "null" },
+                startDate = item.optString("startDate"),
+                endDate = item.optString("endDate"),
+                status = item.optString("status", "active"),
+                method = item.optString("method", "limits"),
+                tag = item.optString("tag").takeIf { it.isNotBlank() && it != "null" },
+                totalBudgeted = item.optDouble("totalBudgeted", categories.sumOf { it.budgetedAmount }),
+                totalSpent = item.optDouble("totalSpent", categories.sumOf { it.spentAmount }),
+                alertThreshold1 = item.optDouble("alertThreshold1", 80.0),
+                alertThreshold2 = item.optDouble("alertThreshold2", 100.0),
+                categories = categories
+            )
+        }.sortedWith(compareBy<BudgetItem> { if (it.status.equals("active", true)) 0 else 1 }.thenByDescending { it.startDate })
+    }
+
+    fun savingsGoals(token: String): List<SavingsGoalItem> {
+        return flexibleArray("savings/goals", token).mapObjects { item ->
+            val progress = item.optJSONObject("progress") ?: JSONObject()
+            SavingsGoalItem(
+                id = item.optString("_id", item.optString("id")),
+                name = item.optString("name", "Objetivo"),
+                targetAmount = item.optDouble("targetAmount", 0.0),
+                targetDate = item.optString("targetDate").takeIf { it.isNotBlank() && it != "null" },
+                accountName = item.optString("accountName").takeIf { it.isNotBlank() && it != "null" },
+                currency = item.optString("currency", AppConfig.DEFAULT_CURRENCY),
+                saved = progress.optDouble("saved", 0.0),
+                left = progress.optDouble("left", 0.0),
+                percentage = progress.optDouble("percentage", 0.0),
+                monthsLeft = progress.takeIf { it.has("monthsLeft") && !it.isNull("monthsLeft") }?.optInt("monthsLeft"),
+                monthlyNeeded = progress.takeIf { it.has("monthlyNeeded") && !it.isNull("monthlyNeeded") }?.optDouble("monthlyNeeded"),
+                monthlyPace = progress.optDouble("monthlyPace", 0.0),
+                estimatedDate = progress.optString("estimatedDate").takeIf { it.isNotBlank() && it != "null" },
+                status = progress.optString("status", "on_track")
+            )
+        }.sortedByDescending { it.percentage }
+    }
+
+    fun emergencyFund(token: String): EmergencyFundSummary {
+        val response = api.get("savings/emergency", token)
+        return EmergencyFundSummary(
+            currency = response.optString("currency", AppConfig.DEFAULT_CURRENCY),
+            targetMonths = response.optInt("targetMonths", 6),
+            saved = response.optDouble("saved", 0.0),
+            target = response.optDouble("target", 0.0),
+            monthlyExpense = response.optDouble("monthlyExpense", 0.0),
+            basis = response.optString("basis", "fixed"),
+            monthsCovered = response.takeIf { it.has("monthsCovered") && !it.isNull("monthsCovered") }?.optDouble("monthsCovered"),
+            missing = response.optDouble("missing", 0.0)
+        )
+    }
+
+    fun annualExpenses(token: String): AnnualExpensesSummary {
+        val response = api.get("savings/annual", token)
+        val items = response.optJSONArray("items").mapObjects { item ->
+            AnnualExpenseItem(
+                id = item.optString("_id", item.optString("id")),
+                name = item.optString("name", "Gasto anual"),
+                amount = item.optDouble("amount", 0.0),
+                nextDate = item.optString("next"),
+                monthly = item.optDouble("monthly", 0.0),
+                shouldHave = item.optDouble("shouldHave", 0.0),
+                daysLeft = item.optInt("daysLeft", 0)
+            )
+        }.sortedBy { it.daysLeft }
+        return AnnualExpensesSummary(
+            items = items,
+            monthly = response.optDouble("monthly", items.sumOf { it.monthly }),
+            shouldHave = response.optDouble("shouldHave", items.sumOf { it.shouldHave })
+        )
+    }
+
     private fun flexibleArray(path: String, token: String): JSONArray {
         return runCatching { api.getArray(path, token) }
-            .getOrElse { api.get(path, token).firstArray("data", "items", "months", "cashflow") }
+            .getOrElse { api.get(path, token).firstArray("data", "items", "budgets", "goals", "months", "cashflow") }
     }
 }
 
@@ -499,7 +589,9 @@ data class MovementFilters(
     val accountId: String? = null,
     val categoryId: String? = null,
     val minAmount: Double? = null,
-    val maxAmount: Double? = null
+    val maxAmount: Double? = null,
+    val onlyLinked: Boolean = false,
+    val onlyDuplicates: Boolean = false
 )
 
 object MovementTypeGroups {
@@ -572,8 +664,9 @@ private fun JSONObject.toInsurancePolicy(): InsurancePolicy {
         ),
         policyNumber = optString("policyNumber").takeIf { it.isNotBlank() && it != "null" },
         coverage = optString("coverage").takeIf { it.isNotBlank() && it != "null" },
-        status = optString("status").takeIf { it.isNotBlank() && it != "null" },
-        periodicity = optString("periodicity", optString("paymentFrequency")).takeIf { it.isNotBlank() && it != "null" }
+        status = if (optBoolean("isCancelled")) "cancelled" else optString("status").takeIf { it.isNotBlank() && it != "null" },
+        periodicity = premium.optString("frequency", optString("periodicity", optString("paymentFrequency")))
+            .takeIf { it.isNotBlank() && it != "null" }
     )
 }
 

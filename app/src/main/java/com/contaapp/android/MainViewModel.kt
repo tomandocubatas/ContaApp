@@ -19,6 +19,7 @@ import com.contaapp.android.data.ContaRepository
 import com.contaapp.android.data.MovementFilters
 import com.contaapp.android.data.TwoFactorRequiredException
 import com.contaapp.android.domain.BankAccountBalance
+import com.contaapp.android.domain.BudgetItem
 import com.contaapp.android.domain.CalendarMonth
 import com.contaapp.android.domain.CategoryOption
 import com.contaapp.android.domain.ChartsSnapshot
@@ -30,16 +31,24 @@ import com.contaapp.android.domain.InsurancePolicy
 import com.contaapp.android.domain.InsuranceCoverage
 import com.contaapp.android.domain.InsuranceRenewal
 import com.contaapp.android.domain.Movement
+import com.contaapp.android.domain.MovementResult
 import com.contaapp.android.domain.RentalProperty
 import com.contaapp.android.domain.RentalMonth
 import com.contaapp.android.domain.RentalSummary
+import com.contaapp.android.domain.SavingsOverview
 import com.contaapp.android.domain.UserSession
 import com.contaapp.android.widget.ContaWidgetProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONException
 import java.io.File
 import java.io.IOException
@@ -48,6 +57,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicLong
 
 data class CacheStatusUi(
     val key: String,
@@ -64,6 +74,18 @@ data class ContaUiState(
     val isLoading: Boolean = false,
     val isMovementsLoading: Boolean = false,
     val isCalendarLoading: Boolean = false,
+    val isChartsLoading: Boolean = false,
+    val isRentalsLoading: Boolean = false,
+    val isBudgetsLoading: Boolean = false,
+    val isSavingsLoading: Boolean = false,
+    val movementResult: MovementResult? = null,
+    val movementQueryFilters: MovementFilters? = null,
+    val movementLoadedCount: Int = 0,
+    val movementTotalCount: Int = 0,
+    val movementError: String? = null,
+    val isExportingMovements: Boolean = false,
+    val exportLoadedCount: Int = 0,
+    val exportTotalCount: Int = 0,
     val privacyMode: Boolean = false,
     val privacyDefault: Boolean = false,
     val darkMode: Boolean = false,
@@ -72,12 +94,15 @@ data class ContaUiState(
     val lastUpdatedLabel: String? = null,
     val baseUrl: String = "",
     val cacheTtlMinutes: Int = 360,
+    val autoLockSeconds: Int = 60,
     val refreshTick: Long = 0,
     val serverTestMessage: String? = null,
     val isTestingServer: Boolean = false,
     val pendingTwoFactorToken: String? = null,
     val pendingTwoFactorEmail: String = "",
     val lastExportPath: String? = null,
+    val pendingShareFilePath: String? = null,
+    val snackbarMessage: String? = null,
     val error: String? = null,
     val dashboard: DashboardSummary? = null,
     val categories: List<CategoryOption> = emptyList(),
@@ -94,6 +119,9 @@ data class ContaUiState(
     val rentalMonths: List<RentalMonth> = emptyList(),
     val charts: ChartsSnapshot = ChartsSnapshot(),
     val calendarMonth: CalendarMonth? = null,
+    val budgets: List<BudgetItem> = emptyList(),
+    val budgetsLoaded: Boolean = false,
+    val savings: SavingsOverview = SavingsOverview(),
     val cacheStatus: List<CacheStatusUi> = emptyList()
 )
 
@@ -166,43 +194,72 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val preferencesStore = AppPreferencesStore(application)
     private val serverConfigStore = ServerConfigStore(application)
     private val repository = ContaRepository(ApiClient { serverConfigStore.getBaseUrl() })
-    private val initialSnapshot = snapshotStore.load()
 
     private val _uiState = MutableStateFlow(
         ContaUiState(
-            hasStoredSession = sessionStore.hasSession(),
-            userName = sessionStore.get()?.name.orEmpty(),
             baseUrl = serverConfigStore.getBaseUrl(),
             cacheTtlMinutes = preferencesStore.cacheTtlMinutes(),
+            autoLockSeconds = preferencesStore.autoLockSeconds(),
             privacyMode = preferencesStore.isPrivacyDefault(),
             privacyDefault = preferencesStore.isPrivacyDefault(),
             darkMode = preferencesStore.isDarkMode(),
             dynamicColor = preferencesStore.isDynamicColor(),
-            dashboard = initialSnapshot?.dashboard,
-            lastUpdatedLabel = initialSnapshot?.let { "Cache local" },
-            categories = initialSnapshot?.categories.orEmpty(),
-            accounts = initialSnapshot?.accounts.orEmpty(),
-            movements = initialSnapshot?.movements.orEmpty(),
-            debts = initialSnapshot?.debts.orEmpty(),
-            debtDetails = initialSnapshot?.debtDetails.orEmpty(),
-            insurance = initialSnapshot?.insurance,
-            expiringInsurances = initialSnapshot?.expiringInsurances.orEmpty(),
-            insuranceCoverages = initialSnapshot?.insuranceCoverages.orEmpty(),
-            insuranceRenewals = initialSnapshot?.insuranceRenewals.orEmpty(),
-            rentalSummary = initialSnapshot?.rentalSummary,
-            rentalProperties = initialSnapshot?.rentalProperties.orEmpty(),
-            rentalMonths = initialSnapshot?.rentalMonths.orEmpty(),
-            charts = initialSnapshot?.charts ?: ChartsSnapshot(),
-            calendarMonth = initialSnapshot?.calendarMonth,
-            cacheStatus = initialCacheStatus(initialSnapshot, preferencesStore.cacheTtlMinutes())
+            cacheStatus = initialCacheStatus(null, preferencesStore.cacheTtlMinutes())
         )
     )
     val uiState: StateFlow<ContaUiState> = _uiState
     private var lastHomeFilters: MovementFilters? = null
-    private var lastHomeLoadedAt: Instant? = initialSnapshot?.loadedAtMillis?.takeIf { it > 0L }?.let(Instant::ofEpochMilli)
+    private var lastHomeLoadedAt: Instant? = null
     private var homeCache: Map<MovementFilters, CachedHomePayload> = emptyMap()
     private var lastMovementFilters: MovementFilters? = null
     private var movementsCache: Map<MovementFilters, CachedMovements> = emptyMap()
+    private var homeJob: Job? = null
+    private var chartsJob: Job? = null
+    private var rentalsJob: Job? = null
+    private var budgetsJob: Job? = null
+    private var savingsJob: Job? = null
+    private var movementsJob: Job? = null
+    private var exportJob: Job? = null
+    private val homeGeneration = AtomicLong()
+    private val chartsGeneration = AtomicLong()
+    private val rentalsGeneration = AtomicLong()
+    private val budgetsGeneration = AtomicLong()
+    private val savingsGeneration = AtomicLong()
+    private val movementGeneration = AtomicLong()
+    private val sessionGeneration = AtomicLong()
+    private var backgroundedAtMillis: Long? = null
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            val storedSession = sessionStore.get()
+            val snapshot = snapshotStore.load()
+            snapshot?.loadedAtMillis?.takeIf { it > 0L }?.let { lastHomeLoadedAt = Instant.ofEpochMilli(it) }
+            pruneOldExports()
+            _uiState.update { current ->
+                current.copy(
+                    hasStoredSession = storedSession != null || current.hasStoredSession,
+                    userName = current.userName.ifBlank { storedSession?.name.orEmpty() },
+                    dashboard = current.dashboard ?: snapshot?.dashboard,
+                    lastUpdatedLabel = current.lastUpdatedLabel ?: snapshot?.let { str(R.string.vm_cache_local) },
+                    categories = current.categories.ifEmpty { snapshot?.categories.orEmpty() },
+                    accounts = current.accounts.ifEmpty { snapshot?.accounts.orEmpty() },
+                    movements = current.movements.ifEmpty { snapshot?.movements.orEmpty() },
+                    debts = current.debts.ifEmpty { snapshot?.debts.orEmpty() },
+                    debtDetails = current.debtDetails.ifEmpty { snapshot?.debtDetails.orEmpty() },
+                    insurance = current.insurance ?: snapshot?.insurance,
+                    expiringInsurances = current.expiringInsurances.ifEmpty { snapshot?.expiringInsurances.orEmpty() },
+                    insuranceCoverages = current.insuranceCoverages.ifEmpty { snapshot?.insuranceCoverages.orEmpty() },
+                    insuranceRenewals = current.insuranceRenewals.ifEmpty { snapshot?.insuranceRenewals.orEmpty() },
+                    rentalSummary = current.rentalSummary ?: snapshot?.rentalSummary,
+                    rentalProperties = current.rentalProperties.ifEmpty { snapshot?.rentalProperties.orEmpty() },
+                    rentalMonths = current.rentalMonths.ifEmpty { snapshot?.rentalMonths.orEmpty() },
+                    charts = if (current.charts.financialSeries.isNotEmpty()) current.charts else (snapshot?.charts ?: ChartsSnapshot()),
+                    calendarMonth = current.calendarMonth ?: snapshot?.calendarMonth,
+                    cacheStatus = initialCacheStatus(snapshot, preferencesStore.cacheTtlMinutes())
+                )
+            }
+        }
+    }
 
     fun login(email: String, password: String) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -275,6 +332,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun unlockAfterBiometric() {
+        backgroundedAtMillis = null
         _uiState.update { it.copy(isUnlocked = true, error = null) }
         loadHome()
     }
@@ -283,7 +341,53 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(error = message) }
     }
 
+    fun onAppBackgrounded() {
+        if (_uiState.value.hasStoredSession && _uiState.value.isUnlocked) {
+            backgroundedAtMillis = System.currentTimeMillis()
+        }
+    }
+
+    fun onAppForegrounded() {
+        val pausedAt = backgroundedAtMillis ?: return
+        backgroundedAtMillis = null
+        val timeoutSeconds = preferencesStore.autoLockSeconds()
+        if (timeoutSeconds < 0) return
+        val elapsed = System.currentTimeMillis() - pausedAt
+        if (_uiState.value.hasStoredSession && _uiState.value.isUnlocked && elapsed >= timeoutSeconds * 1000L) {
+            _uiState.update { it.copy(isUnlocked = false) }
+        }
+    }
+
+    fun setAutoLockSeconds(seconds: Int) {
+        preferencesStore.setAutoLockSeconds(seconds)
+        _uiState.update { it.copy(autoLockSeconds = seconds) }
+    }
+
+    fun clearSnackbarMessage() {
+        _uiState.update { it.copy(snackbarMessage = null) }
+    }
+
+    fun consumePendingShareFile() {
+        _uiState.update { it.copy(pendingShareFilePath = null) }
+    }
+
     fun logout() {
+        val activeSession = sessionStore.get()
+        sessionGeneration.incrementAndGet()
+        homeJob?.cancel()
+        chartsJob?.cancel()
+        rentalsJob?.cancel()
+        budgetsJob?.cancel()
+        savingsJob?.cancel()
+        movementsJob?.cancel()
+        exportJob?.cancel()
+        homeGeneration.incrementAndGet()
+        chartsGeneration.incrementAndGet()
+        rentalsGeneration.incrementAndGet()
+        budgetsGeneration.incrementAndGet()
+        savingsGeneration.incrementAndGet()
+        movementGeneration.incrementAndGet()
+        sessionRefresher.clear()
         sessionStore.clear()
         snapshotStore.clear()
         deleteExports()
@@ -293,10 +397,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         lastHomeFilters = null
         lastHomeLoadedAt = null
         lastMovementFilters = null
+        backgroundedAtMillis = null
+        if (activeSession != null) {
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { repository.logout(activeSession.accessToken, activeSession.refreshToken) }
+            }
+        }
         // Los ajustes del dispositivo (servidor, tema, privacidad, caché) sobreviven al cierre de sesión.
         _uiState.value = ContaUiState(
             baseUrl = serverConfigStore.getBaseUrl(),
             cacheTtlMinutes = preferencesStore.cacheTtlMinutes(),
+            autoLockSeconds = preferencesStore.autoLockSeconds(),
             privacyMode = preferencesStore.isPrivacyDefault(),
             privacyDefault = preferencesStore.isPrivacyDefault(),
             darkMode = preferencesStore.isDarkMode(),
@@ -306,10 +417,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun str(@StringRes id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
 
-    private fun exportsDir(): File = File(getApplication<Application>().getExternalFilesDir(null), "exports")
+    private fun exportsDir(): File = File(getApplication<Application>().cacheDir, "exports")
+
+    private fun legacyExternalExportsDir(): File = File(getApplication<Application>().getExternalFilesDir(null), "exports")
 
     private fun deleteExports() {
         runCatching { exportsDir().deleteRecursively() }
+        runCatching { legacyExternalExportsDir().deleteRecursively() }
+    }
+
+    private fun pruneOldExports() {
+        val cutoff = System.currentTimeMillis() - EXPORT_RETENTION_MS
+        runCatching {
+            exportsDir().listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
+            legacyExternalExportsDir().deleteRecursively()
+        }
     }
 
     fun togglePrivacy() {
@@ -340,6 +462,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearCache() {
+        sessionGeneration.incrementAndGet()
+        movementsJob?.cancel()
+        exportJob?.cancel()
+        movementGeneration.incrementAndGet()
         snapshotStore.clear()
         deleteExports()
         ContaWidgetProvider.updateAll(getApplication())
@@ -354,6 +480,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 categories = emptyList(),
                 accounts = emptyList(),
                 movements = emptyList(),
+                movementResult = null,
+                movementQueryFilters = null,
+                isMovementsLoading = false,
+                isExportingMovements = false,
+                lastExportPath = null,
                 debts = emptyList(),
                 debtDetails = emptyList(),
                 insurance = null,
@@ -365,8 +496,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 rentalMonths = emptyList(),
                 charts = ChartsSnapshot(),
                 calendarMonth = null,
+                budgets = emptyList(),
+                budgetsLoaded = false,
+                savings = SavingsOverview(),
                 lastUpdatedLabel = null,
-                error = str(R.string.vm_cache_cleared)
+                snackbarMessage = str(R.string.vm_cache_cleared)
             )
         }
         refreshCacheStatus()
@@ -374,7 +508,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun showAttentionNotification() {
         AttentionNotifier(getApplication()).show(snapshotStore.load())
-        _uiState.update { it.copy(error = str(R.string.vm_notification_requested)) }
+        _uiState.update { it.copy(snackbarMessage = str(R.string.vm_notification_requested)) }
     }
 
     fun updateBaseUrl(baseUrl: String) {
@@ -406,10 +540,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun loadHome(filters: MovementFilters = MovementFilters(), force: Boolean = false) {
         val session = sessionStore.get() ?: return expireSession()
         if (!force && applyCachedHome(filters)) return
-        viewModelScope.launch(Dispatchers.IO) {
+        homeJob?.cancel()
+        val generation = homeGeneration.incrementAndGet()
+        val sessionEpoch = sessionGeneration.get()
+        homeJob = viewModelScope.launch(Dispatchers.IO) {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            runCatching { withSession(session) { token -> loadHomePayload(token, filters) } }
+            runCatching { withSessionSuspend(session) { token -> loadHomePayload(token, filters) } }
             .onSuccess { payload ->
+                coroutineContext.ensureActive()
+                if (homeGeneration.get() != generation || sessionGeneration.get() != sessionEpoch) return@onSuccess
                 val loadedAt = Instant.now()
                 val label = freshDataLabel()
                 val complete = payload.failedSections.isEmpty()
@@ -419,7 +558,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     snapshotStore.save(snapshot)
                     snapshotStore.save(filters.snapshotKey(), snapshot)
                     ContaWidgetProvider.updateAll(getApplication())
-                    homeCache = homeCache + (filters to CachedHomePayload(payload, loadedAt, label))
+                    homeCache = (homeCache + (filters to CachedHomePayload(payload, loadedAt, label)))
+                        .entries.toList().takeLast(MAX_HOME_CACHE).associate { it.toPair() }
                 }
                 lastHomeFilters = filters
                 lastHomeLoadedAt = loadedAt
@@ -430,8 +570,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }.onFailure { throwable ->
+                if (throwable is CancellationException || homeGeneration.get() != generation || sessionGeneration.get() != sessionEpoch) return@onFailure
                 if (throwable is SessionExpiredException) return@onFailure expireSession()
-                val snapshot = snapshotStore.load()
+                val snapshot = snapshotStore.load(filters.snapshotKey()) ?: snapshotStore.load()
                 snapshot?.loadedAtMillis?.takeIf { it > 0L }?.let { lastHomeLoadedAt = Instant.ofEpochMilli(it) }
                 _uiState.update {
                     if (snapshot != null) {
@@ -483,32 +624,182 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadMovements(filters: MovementFilters, force: Boolean = false) {
         val session = sessionStore.get() ?: return expireSession()
+        movementsJob?.cancel()
+        val generation = movementGeneration.incrementAndGet()
+        val sessionEpoch = sessionGeneration.get()
         lastMovementFilters = filters
-        val cached = movementsCache[filters]
-        if (!force && cached != null && isFresh(cached.loadedAt)) {
-            _uiState.update {
-                it.copy(
-                    isMovementsLoading = false,
-                    movements = cached.movements,
-                    lastUpdatedLabel = cached.label,
-                    cacheStatus = buildCacheStatus()
-                )
-            }
-            return
+        val cached = movementsCache[filters]?.takeIf { !force && it.sessionEpoch == sessionEpoch && isFresh(it.loadedAt) }
+        _uiState.update {
+            it.copy(
+                movementQueryFilters = filters, movementResult = cached?.result,
+                isMovementsLoading = cached == null, movementError = null,
+                movementLoadedCount = cached?.result?.items?.size ?: 0,
+                movementTotalCount = cached?.result?.items?.size ?: 0,
+                lastUpdatedLabel = cached?.label ?: it.lastUpdatedLabel
+            )
         }
-        viewModelScope.launch(Dispatchers.IO) {
-            _uiState.update { it.copy(isMovementsLoading = true, error = null) }
-            runCatching { withSession(session) { token -> repository.movements(token, filters) } }
-                .onSuccess { movements ->
-                    val label = freshDataLabel()
-                    movementsCache = movementsCache + (filters to CachedMovements(movements, Instant.now(), label))
-                    _uiState.update { it.copy(isMovementsLoading = false, movements = movements, lastUpdatedLabel = label, cacheStatus = buildCacheStatus()) }
-                }.onFailure { throwable ->
-                    if (throwable is SessionExpiredException) return@onFailure expireSession()
-                    _uiState.update {
-                        it.copy(isMovementsLoading = false, error = throwable.message ?: str(R.string.vm_movements_failed))
+        if (cached != null) return
+        movementsJob = viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                withSession(session) { token ->
+                    repository.movementResult(token, filters) { loaded, total ->
+                        coroutineContext.ensureActive()
+                        if (movementGeneration.get() == generation) _uiState.update {
+                            if (movementGeneration.get() != generation) it else it.copy(movementLoadedCount = loaded, movementTotalCount = total)
+                        }
                     }
                 }
+            }.onSuccess { result ->
+                coroutineContext.ensureActive()
+                if (movementGeneration.get() != generation) return@onSuccess
+                val label = freshDataLabel()
+                movementsCache = (movementsCache + (filters to CachedMovements(result, Instant.now(), label, sessionEpoch)))
+                    .entries.toList().takeLast(3).associate { it.toPair() }
+                _uiState.update {
+                    if (movementGeneration.get() != generation) it else it.copy(isMovementsLoading = false, movementResult = result, lastUpdatedLabel = label, cacheStatus = buildCacheStatus())
+                }
+            }.onFailure { error ->
+                if (error is CancellationException || movementGeneration.get() != generation) return@onFailure
+                if (error is SessionExpiredException) return@onFailure expireSession()
+                _uiState.update {
+                    if (movementGeneration.get() != generation) it else it.copy(isMovementsLoading = false, movementError = error.message ?: str(R.string.vm_movements_failed))
+                }
+            }
+        }
+    }
+
+    fun loadCharts(filters: MovementFilters) {
+        val session = sessionStore.get() ?: return expireSession()
+        chartsJob?.cancel()
+        val generation = chartsGeneration.incrementAndGet()
+        val sessionEpoch = sessionGeneration.get()
+        chartsJob = viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isChartsLoading = true, error = null) }
+            runCatching {
+                withSession(session) { token ->
+                    val dashboardResponse = repository.dashboardResponse(token, filters)
+                    repository.charts(token, dashboardResponse, filters)
+                }
+            }.onSuccess { charts ->
+                coroutineContext.ensureActive()
+                if (chartsGeneration.get() != generation || sessionGeneration.get() != sessionEpoch) return@onSuccess
+                _uiState.update {
+                    it.copy(
+                        isChartsLoading = false,
+                        charts = charts,
+                        lastUpdatedLabel = freshDataLabel()
+                    )
+                }
+            }.onFailure { error ->
+                if (error is CancellationException || chartsGeneration.get() != generation || sessionGeneration.get() != sessionEpoch) return@onFailure
+                if (error is SessionExpiredException) return@onFailure expireSession()
+                _uiState.update { it.copy(isChartsLoading = false, error = error.message ?: str(R.string.vm_load_failed)) }
+            }
+        }
+    }
+
+    fun loadRentals(filters: MovementFilters) {
+        val session = sessionStore.get() ?: return expireSession()
+        rentalsJob?.cancel()
+        val generation = rentalsGeneration.incrementAndGet()
+        val sessionEpoch = sessionGeneration.get()
+        rentalsJob = viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isRentalsLoading = true, error = null) }
+            runCatching {
+                withSessionSuspend(session) { token ->
+                    coroutineScope {
+                        val summary = async(Dispatchers.IO) { repository.rentalSummary(token, filters) }
+                        val properties = async(Dispatchers.IO) { repository.rentalProperties(token, filters) }
+                        val months = async(Dispatchers.IO) { repository.rentalMonths(token, filters) }
+                        Triple(summary.await(), properties.await(), months.await())
+                    }
+                }
+            }.onSuccess { (summary, properties, months) ->
+                coroutineContext.ensureActive()
+                if (rentalsGeneration.get() != generation || sessionGeneration.get() != sessionEpoch) return@onSuccess
+                _uiState.update {
+                    it.copy(
+                        isRentalsLoading = false,
+                        rentalSummary = summary,
+                        rentalProperties = properties,
+                        rentalMonths = months,
+                        lastUpdatedLabel = freshDataLabel()
+                    )
+                }
+            }.onFailure { error ->
+                if (error is CancellationException || rentalsGeneration.get() != generation || sessionGeneration.get() != sessionEpoch) return@onFailure
+                if (error is SessionExpiredException) return@onFailure expireSession()
+                _uiState.update { it.copy(isRentalsLoading = false, error = error.message ?: str(R.string.vm_load_failed)) }
+            }
+        }
+    }
+
+    fun loadBudgets(force: Boolean = false) {
+        if (!force && _uiState.value.budgetsLoaded) return
+        val session = sessionStore.get() ?: return expireSession()
+        budgetsJob?.cancel()
+        val generation = budgetsGeneration.incrementAndGet()
+        val sessionEpoch = sessionGeneration.get()
+        budgetsJob = viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isBudgetsLoading = true, error = null) }
+            runCatching { withSession(session) { token -> repository.budgets(token) } }
+                .onSuccess { list ->
+                    coroutineContext.ensureActive()
+                    if (budgetsGeneration.get() != generation || sessionGeneration.get() != sessionEpoch) return@onSuccess
+                    _uiState.update {
+                        it.copy(
+                            isBudgetsLoading = false,
+                            budgets = list,
+                            budgetsLoaded = true,
+                            lastUpdatedLabel = freshDataLabel()
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    if (error is CancellationException || budgetsGeneration.get() != generation || sessionGeneration.get() != sessionEpoch) return@onFailure
+                    if (error is SessionExpiredException) return@onFailure expireSession()
+                    _uiState.update { it.copy(isBudgetsLoading = false, error = error.message ?: str(R.string.vm_load_failed)) }
+                }
+        }
+    }
+
+    fun loadSavings(force: Boolean = false) {
+        if (!force && _uiState.value.savings.loaded) return
+        val session = sessionStore.get() ?: return expireSession()
+        savingsJob?.cancel()
+        val generation = savingsGeneration.incrementAndGet()
+        val sessionEpoch = sessionGeneration.get()
+        savingsJob = viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isSavingsLoading = true, error = null) }
+            runCatching {
+                withSessionSuspend(session) { token ->
+                    coroutineScope {
+                        val goalsDeferred = async(Dispatchers.IO) { runCatching { repository.savingsGoals(token) }.getOrElse { emptyList() } }
+                        val emergencyDeferred = async(Dispatchers.IO) { runCatching { repository.emergencyFund(token) }.getOrNull() }
+                        val annualDeferred = async(Dispatchers.IO) { runCatching { repository.annualExpenses(token) }.getOrElse { com.contaapp.android.domain.AnnualExpensesSummary() } }
+                        SavingsOverview(
+                            goals = goalsDeferred.await(),
+                            emergency = emergencyDeferred.await(),
+                            annual = annualDeferred.await(),
+                            loaded = true
+                        )
+                    }
+                }
+            }.onSuccess { overview ->
+                coroutineContext.ensureActive()
+                if (savingsGeneration.get() != generation || sessionGeneration.get() != sessionEpoch) return@onSuccess
+                _uiState.update {
+                    it.copy(
+                        isSavingsLoading = false,
+                        savings = overview,
+                        lastUpdatedLabel = freshDataLabel()
+                    )
+                }
+            }.onFailure { error ->
+                if (error is CancellationException || savingsGeneration.get() != generation || sessionGeneration.get() != sessionEpoch) return@onFailure
+                if (error is SessionExpiredException) return@onFailure expireSession()
+                _uiState.update { it.copy(isSavingsLoading = false, error = error.message ?: str(R.string.vm_load_failed)) }
+            }
         }
     }
 
@@ -535,38 +826,71 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    suspend fun loadRentalPropertyMonths(propertyId: String, year: Int): List<RentalMonth> = withContext(Dispatchers.IO) {
+        val session = sessionStore.get() ?: run {
+            expireSession()
+            throw SessionExpiredException(str(R.string.vm_session_expired))
+        }
+        try {
+            withSession(session) { token -> repository.rentalPropertyMonths(token, propertyId, year) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: SessionExpiredException) {
+            expireSession()
+            throw error
+        }
+    }
+
     fun exportMovementsCsv() {
-        viewModelScope.launch(Dispatchers.IO) {
+        if (_uiState.value.isExportingMovements) return
+        val session = sessionStore.get() ?: return expireSession()
+        val filters = lastMovementFilters ?: MovementFilters()
+        val sessionEpoch = sessionGeneration.get()
+        _uiState.update {
+            it.copy(isExportingMovements = true, exportLoadedCount = 0, exportTotalCount = 0, lastExportPath = null, error = null)
+        }
+        exportJob = viewModelScope.launch(Dispatchers.IO) {
+            var temporary: File? = null
             runCatching {
-                val dir = exportsDir()
-                dir.mkdirs()
-                val file = File(dir, "movimientos-contaapp.csv")
-                val header = "fecha,descripcion,importe,tipo,categoria,cuenta,revisado,notas"
-                val rows = _uiState.value.movements.map { movement ->
-                    listOf(
-                        movement.date.take(10),
-                        movement.description,
-                        movement.amount.toString(),
-                        movement.type,
-                        movement.categoryName.orEmpty(),
-                        movement.accountName.orEmpty(),
-                        movement.reviewed.toString(),
-                        movement.notes.orEmpty()
-                    ).joinToString(",") { it.csvEscape() }
+                val dir = exportsDir().also { it.mkdirs() }
+                val partial = File.createTempFile("movimientos-", ".part", dir).also { temporary = it }
+                withSession(session) { token ->
+                    partial.bufferedWriter(Charsets.UTF_8).use { writer ->
+                        repository.exportMovementsCsv(token, filters, writer) { loaded, total ->
+                            coroutineContext.ensureActive()
+                            _uiState.update { if (sessionGeneration.get() != sessionEpoch) it else it.copy(exportLoadedCount = loaded, exportTotalCount = total) }
+                        }
+                    }
                 }
-                file.writeText((listOf(header) + rows).joinToString("\n"))
-                file.absolutePath
+                coroutineContext.ensureActive()
+                val target = File(dir, partial.nameWithoutExtension + ".csv")
+                if (!partial.renameTo(target)) throw IOException("No se pudo guardar el CSV completo")
+                target.absolutePath
             }.onSuccess { path ->
-                _uiState.update { it.copy(lastExportPath = path, error = str(R.string.vm_csv_exported, path)) }
-            }.onFailure { throwable ->
-                _uiState.update { it.copy(error = throwable.message ?: str(R.string.vm_csv_failed)) }
+                if (sessionGeneration.get() != sessionEpoch) {
+                    File(path).delete()
+                    return@onSuccess
+                }
+                _uiState.update {
+                    if (sessionGeneration.get() != sessionEpoch) it
+                    else it.copy(
+                        isExportingMovements = false,
+                        lastExportPath = path,
+                        pendingShareFilePath = path,
+                        snackbarMessage = str(R.string.vm_csv_exported, File(path).name)
+                    )
+                }
+            }.onFailure { error ->
+                temporary?.delete()
+                if (error is CancellationException || sessionGeneration.get() != sessionEpoch) return@onFailure
+                if (error is SessionExpiredException) return@onFailure expireSession()
+                _uiState.update { it.copy(isExportingMovements = false, error = error.message ?: str(R.string.vm_csv_failed)) }
             }
         }
     }
 
-    private fun loadHomePayload(token: String, filters: MovementFilters): HomePayload {
-        val dashboardResponse = repository.dashboardResponse(token, filters)
-        val failed = mutableListOf<String>()
+    private suspend fun loadHomePayload(token: String, filters: MovementFilters): HomePayload = coroutineScope {
+        val failed = java.util.Collections.synchronizedList(mutableListOf<String>())
         // Secciones secundarias: un fallo no tumba la carga, pero se avisa en lugar de mostrar ceros.
         fun <T> optional(section: String, fallback: T, load: () -> T): T {
             return try {
@@ -583,31 +907,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 fallback
             }
         }
-        return HomePayload(
-            dashboard = repository.dashboardFrom(dashboardResponse),
-            categories = optional("categorias", emptyList()) { repository.categories(token) },
-            accounts = repository.accountBalances(token),
-            movements = repository.movements(token, filters),
-            debts = repository.debt(token),
-            debtDetails = repository.debtDetails(token),
-            insurance = repository.insurances(token),
-            expiringInsurances = optional("seguros", emptyList()) {
-                try {
-                    repository.insurancePolicies(token)
-                } catch (error: IOException) {
-                    repository.expiringInsurances(token)
-                }
-            },
-            insuranceCoverages = optional("coberturas", emptyList()) { repository.insuranceCoverages(token) },
-            insuranceRenewals = optional("renovaciones", emptyList()) { repository.insuranceRenewals(token) },
-            rentalSummary = optional<RentalSummary?>("alquileres", null) { repository.rentalSummary(token, filters) },
-            rentalProperties = optional("propiedades", emptyList()) { repository.rentalProperties(token, filters) },
-            rentalMonths = optional("meses de alquiler", emptyList()) { repository.rentalMonths(token, filters) },
-            charts = optional("graficas", ChartsSnapshot()) { repository.charts(token, dashboardResponse, filters) },
-            calendarMonth = optional<CalendarMonth?>("agenda", null) {
+
+        val dashboardDeferred = async(Dispatchers.IO) { repository.dashboardResponse(token, filters) }
+        val insuranceDeferred = async(Dispatchers.IO) {
+            optional<com.contaapp.android.data.InsuranceOverview?>("seguros", null) { repository.insuranceOverview(token) }
+        }
+        val categoriesDeferred = async(Dispatchers.IO) { optional("categorias", emptyList()) { repository.categories(token) } }
+        val accountsDeferred = async(Dispatchers.IO) { repository.accountBalances(token) }
+        val movementsDeferred = async(Dispatchers.IO) { repository.recentMovements(token, filters) }
+        val debtsDeferred = async(Dispatchers.IO) { repository.debt(token) }
+        val debtDetailsDeferred = async(Dispatchers.IO) { repository.debtDetails(token) }
+        val coveragesDeferred = async(Dispatchers.IO) { optional("coberturas", emptyList()) { repository.insuranceCoverages(token) } }
+        val rentalSummaryDeferred = async(Dispatchers.IO) { optional<RentalSummary?>("alquileres", null) { repository.rentalSummary(token, filters) } }
+        val rentalPropsDeferred = async(Dispatchers.IO) { optional("propiedades", emptyList()) { repository.rentalProperties(token, filters) } }
+        val rentalMonthsDeferred = async(Dispatchers.IO) { optional("meses de alquiler", emptyList()) { repository.rentalMonths(token, filters) } }
+        val calendarDeferred = async(Dispatchers.IO) {
+            optional<CalendarMonth?>("agenda", null) {
                 val today = LocalDate.now()
                 repository.calendarMonth(token, today.year, today.monthValue)
-            },
+            }
+        }
+
+        val dashboardResponse = dashboardDeferred.await()
+        val chartsDeferred = async(Dispatchers.IO) {
+            optional("graficas", ChartsSnapshot()) { repository.charts(token, dashboardResponse, filters) }
+        }
+        val insurance = insuranceDeferred.await()
+
+        HomePayload(
+            dashboard = repository.dashboardFrom(dashboardResponse),
+            categories = categoriesDeferred.await(),
+            accounts = accountsDeferred.await(),
+            movements = movementsDeferred.await(),
+            debts = debtsDeferred.await(),
+            debtDetails = debtDetailsDeferred.await(),
+            insurance = insurance?.summary,
+            expiringInsurances = insurance?.policies.orEmpty(),
+            insuranceCoverages = coveragesDeferred.await(),
+            insuranceRenewals = insurance?.renewals.orEmpty(),
+            rentalSummary = rentalSummaryDeferred.await(),
+            rentalProperties = rentalPropsDeferred.await(),
+            rentalMonths = rentalMonthsDeferred.await(),
+            charts = chartsDeferred.await(),
+            calendarMonth = calendarDeferred.await(),
             failedSections = failed.toList()
         )
     }
@@ -615,6 +957,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val sessionRefresher = SessionRefresher(repository::refresh, sessionStore::save)
 
     private fun <T> withSession(session: UserSession, call: (String) -> T): T = sessionRefresher.run(session, call)
+
+    private suspend fun <T> withSessionSuspend(session: UserSession, call: suspend (String) -> T): T =
+        sessionRefresher.runSuspend(session, call)
+
+    private companion object {
+        const val AUTO_LOCK_TIMEOUT_MS = 60_000L
+        const val EXPORT_RETENTION_MS = 24 * 60 * 60 * 1000L
+        const val MAX_HOME_CACHE = 4
+    }
 
     /** La sesion ya no sirve: se limpia todo (tambien la cache y el widget) y se vuelve al login con aviso. */
     private fun expireSession() {
@@ -732,7 +1083,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun hasMovementVisibleData(): Boolean {
-        return _uiState.value.movements.isNotEmpty()
+        return _uiState.value.movementResult != null
     }
 
     private fun formatInstant(instant: Instant): String {
@@ -751,9 +1102,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 }
 
 private data class CachedMovements(
-    val movements: List<Movement>,
+    val result: MovementResult,
     val loadedAt: Instant,
-    val label: String
+    val label: String,
+    val sessionEpoch: Long
 )
 
 private data class CachedHomePayload(
@@ -775,11 +1127,6 @@ private fun MovementFilters.cacheLabel(): String {
     return if (parts.isEmpty()) "sin filtros activos" else "filtros: ${parts.joinToString(", ")}"
 }
 
-private fun String.csvEscape(): String {
-    val escaped = replace("\"", "\"\"")
-    return "\"$escaped\""
-}
-
 private data class HomePayload(
     val dashboard: DashboardSummary,
     val categories: List<CategoryOption>,
@@ -787,7 +1134,7 @@ private data class HomePayload(
     val movements: List<Movement>,
     val debts: List<DebtSummary>,
     val debtDetails: List<DebtDetail>,
-    val insurance: InsuranceSummary,
+    val insurance: InsuranceSummary?,
     val expiringInsurances: List<InsurancePolicy>,
     val insuranceCoverages: List<InsuranceCoverage>,
     val insuranceRenewals: List<InsuranceRenewal>,
@@ -828,7 +1175,7 @@ private fun FinancialSnapshot.toHomePayloadOrNull(): HomePayload? {
         movements = movements,
         debts = debts,
         debtDetails = debtDetails,
-        insurance = insurance ?: InsuranceSummary(0, 0.0, 0),
+        insurance = insurance,
         expiringInsurances = expiringInsurances,
         insuranceCoverages = insuranceCoverages,
         insuranceRenewals = insuranceRenewals,

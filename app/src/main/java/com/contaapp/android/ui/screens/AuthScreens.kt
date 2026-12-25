@@ -119,7 +119,7 @@ fun LoginScreen(
                 Column(Modifier.padding(ContaSpacing.xl), verticalArrangement = Arrangement.spacedBy(ContaSpacing.lg)) {
                     Text(stringResource(R.string.auths_acceso_seguro), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
                     Text(
-                        "Tu posicion financiera, movimientos y alertas en una vista privada y cacheada.",
+                        "Tu posición financiera, movimientos y alertas en una vista privada y cacheada.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -168,7 +168,7 @@ fun LoginScreen(
                             when {
                                 state.isLoading && waitingForTwoFactor -> "Verificando..."
                                 state.isLoading -> "Entrando..."
-                                waitingForTwoFactor -> "Verificar codigo"
+                                waitingForTwoFactor -> "Verificar código"
                                 else -> "Entrar"
                             },
                             fontWeight = FontWeight.Bold
@@ -355,6 +355,13 @@ fun ServerDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (!com.contaapp.android.BuildConfig.DEBUG && value.trim().startsWith("http://", ignoreCase = true)) {
+                    Text(
+                        "Aviso: en compilación release solo se permite HTTPS. Usa https:// para conectar.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
                 Text(stringResource(R.string.auths_emulador_http_10_0_2_2_4000_api), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.auths_movil_fisico_http_ip_del_pc_4000_api), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 state.serverTestMessage?.let {

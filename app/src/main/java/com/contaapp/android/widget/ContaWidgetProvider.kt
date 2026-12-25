@@ -12,20 +12,44 @@ import com.contaapp.android.MainActivity
 import com.contaapp.android.R
 import com.contaapp.android.core.cache.FinancialSnapshot
 import com.contaapp.android.core.cache.SnapshotStore
+import com.contaapp.android.core.network.ApiClient
+import com.contaapp.android.core.session.SessionRefresher
+import com.contaapp.android.core.session.SessionStore
 import com.contaapp.android.core.settings.AppPreferencesStore
+import com.contaapp.android.core.settings.ServerConfigStore
+import com.contaapp.android.data.ContaRepository
+import com.contaapp.android.data.MovementFilters
+import com.contaapp.android.domain.ChartsSnapshot
 import com.contaapp.android.domain.DebtDetail
 import com.contaapp.android.domain.InsurancePolicy
-import java.text.NumberFormat
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
 class ContaWidgetProvider : AppWidgetProvider() {
     private lateinit var ctx: Context
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == ACTION_REFRESH) {
+            val pending = goAsync()
+            thread(name = "conta-widget-refresh") {
+                try {
+                    refreshSnapshotFromNetwork(context.applicationContext)
+                    updateAll(context.applicationContext)
+                } finally {
+                    pending.finish()
+                }
+            }
+        }
+    }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val snapshot = SnapshotStore(context).load()
@@ -35,6 +59,7 @@ class ContaWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        const val ACTION_REFRESH = "com.contaapp.android.action.WIDGET_REFRESH"
         // Tokens oscuros de la app (ContaPalette.Dark): el widget siempre es oscuro.
         private val ContaTeal = Color.rgb(0x2D, 0xD4, 0xBF)
         private val ContaCoral = Color.rgb(0xFF, 0x8A, 0x80)
@@ -105,7 +130,57 @@ class ContaWidgetProvider : AppWidgetProvider() {
             R.id.widget_attention_card,
             R.id.widget_attention
         ).forEach { views.setOnClickPendingIntent(it, openApp) }
+        views.setOnClickPendingIntent(R.id.widget_refresh, refreshIntent(context))
         return views
+    }
+
+    private fun refreshIntent(context: Context): PendingIntent {
+        val intent = Intent(context, ContaWidgetProvider::class.java).apply {
+            action = ACTION_REFRESH
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            1,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun refreshSnapshotFromNetwork(context: Context) {
+        val sessionStore = SessionStore(context)
+        val session = sessionStore.get() ?: return
+        val serverConfig = ServerConfigStore(context)
+        val repository = ContaRepository(ApiClient { serverConfig.getBaseUrl() })
+        val refresher = SessionRefresher(repository::refresh, sessionStore::save)
+        val snapshotStore = SnapshotStore(context)
+        val existing = snapshotStore.load()
+        runCatching {
+            refresher.run(session) { token ->
+                val dashboard = repository.dashboard(token, MovementFilters())
+                val movements = runCatching { repository.recentMovements(token, MovementFilters()) }.getOrElse { existing?.movements.orEmpty() }
+                val debtDetails = runCatching { repository.debtDetails(token) }.getOrElse { existing?.debtDetails.orEmpty() }
+                val insurance = runCatching { repository.insuranceOverview(token) }.getOrNull()
+                val updated = FinancialSnapshot(
+                    loadedAtMillis = System.currentTimeMillis(),
+                    dashboard = dashboard,
+                    categories = existing?.categories.orEmpty(),
+                    accounts = existing?.accounts.orEmpty(),
+                    movements = movements,
+                    debts = existing?.debts.orEmpty(),
+                    debtDetails = debtDetails,
+                    insurance = insurance?.summary ?: existing?.insurance,
+                    expiringInsurances = insurance?.policies ?: existing?.expiringInsurances.orEmpty(),
+                    insuranceCoverages = existing?.insuranceCoverages.orEmpty(),
+                    insuranceRenewals = insurance?.renewals ?: existing?.insuranceRenewals.orEmpty(),
+                    rentalSummary = existing?.rentalSummary,
+                    rentalProperties = existing?.rentalProperties.orEmpty(),
+                    rentalMonths = existing?.rentalMonths.orEmpty(),
+                    charts = existing?.charts ?: ChartsSnapshot(),
+                    calendarMonth = existing?.calendarMonth
+                )
+                snapshotStore.save(updated)
+            }
+        }
     }
 
     private fun attentionText(hasCache: Boolean, pending: Int, debtAlerts: Int, insuranceAlerts: Int): String {
@@ -147,11 +222,12 @@ class ContaWidgetProvider : AppWidgetProvider() {
             abs >= 10_000 -> " k€"
             else -> " €"
         }
-        val format = NumberFormat.getNumberInstance(Locale("es", "ES")).apply {
-            maximumFractionDigits = if (abs >= 10_000) 1 else 2
-            minimumFractionDigits = if (abs >= 10_000) 0 else 2
+        val symbols = DecimalFormatSymbols(Locale("es", "ES")).apply {
+            decimalSeparator = ','
+            groupingSeparator = '.'
         }
-        return format.format(suffixValue) + suffix
+        val pattern = if (abs >= 10_000) "#,##0.#" else "#,##0.00"
+        return DecimalFormat(pattern, symbols).format(suffixValue) + suffix
     }
 
     /** Gris si los datos están en vigor, ámbar si la caché caducó y coral si no hay datos o tienen más de un día. */

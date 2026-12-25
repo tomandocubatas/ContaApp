@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -40,6 +41,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationRail
@@ -84,6 +87,7 @@ import com.contaapp.android.domain.DebtDetail
 import com.contaapp.android.domain.DebtSummary
 import com.contaapp.android.domain.InsurancePolicy
 import com.contaapp.android.domain.Movement
+import com.contaapp.android.domain.MovementTotal
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -91,6 +95,7 @@ import java.time.format.DateTimeFormatter
 fun MovementsScreen(
     state: ContaUiState,
     onMovementFiltersChanged: (MovementFilters) -> Unit,
+    onExportMovements: () -> Unit,
     focusMovementId: String? = null,
     onFocusConsumed: () -> Unit = {}
 ) {
@@ -115,34 +120,33 @@ fun MovementsScreen(
 
     val selectedCategoryName = state.categories.firstOrNull { it.id == categoryId }?.name
     val selectedAccountName = state.accounts.firstOrNull { it.id == accountId }?.accountName
-    val visibleMovements = state.movements
-        .filter { movement -> !onlyLinked || movement.hasBusinessLink() }
-        .filter { movement -> !onlyDuplicates || movement.isDuplicate }
+    val dates = range.toDates()
+    val activeFilters = MovementFilters(
+        text = text.trim(), type = type, reviewed = reviewed,
+        dateFrom = dateFrom.takeIf { it.isNotBlank() } ?: dates?.first,
+        dateTo = dateTo.takeIf { it.isNotBlank() } ?: dates?.second,
+        accountId = accountId, categoryId = categoryId,
+        minAmount = minAmount.replace(',', '.').toDoubleOrNull(),
+        maxAmount = maxAmount.replace(',', '.').toDoubleOrNull(),
+        onlyLinked = onlyLinked, onlyDuplicates = onlyDuplicates
+    )
+    val result = state.movementResult.takeIf { state.movementQueryFilters == activeFilters }
+    val visibleMovements = result?.items.orEmpty()
+    val accountsById = state.accounts.associateBy { it.id }
     val pendingQuickActive = reviewed == false && range == QuickRange.ThisMonth && type == null
     val monthExpensesActive = type == MovementTypeGroups.Expense && reviewed == null && range == QuickRange.ThisMonth
     val monthIncomeActive = type == MovementTypeGroups.Income && reviewed == null && range == QuickRange.ThisMonth
 
-    LaunchedEffect(text, type, reviewed, range, categoryId, accountId, dateFrom, dateTo, minAmount, maxAmount, state.refreshTick) {
-        val dates = range.toDates()
-        onMovementFiltersChanged(
-            MovementFilters(
-                text = text.trim(),
-                type = type,
-                reviewed = reviewed,
-                dateFrom = dateFrom.takeIf { it.isNotBlank() } ?: dates?.first,
-                dateTo = dateTo.takeIf { it.isNotBlank() } ?: dates?.second,
-                accountId = accountId,
-                categoryId = categoryId,
-                minAmount = minAmount.toDoubleOrNull(),
-                maxAmount = maxAmount.toDoubleOrNull()
-            )
-        )
+    LaunchedEffect(activeFilters, state.refreshTick) {
+        onMovementFiltersChanged(activeFilters)
     }
 
-    LaunchedEffect(focusMovementId, state.movements) {
+    LaunchedEffect(focusMovementId, visibleMovements) {
         focusMovementId?.let { id ->
-            selectedMovement = state.movements.firstOrNull { it.id == id }
-            onFocusConsumed()
+            visibleMovements.firstOrNull { it.id == id }?.let {
+                selectedMovement = it
+                onFocusConsumed()
+            }
         }
     }
 
@@ -153,13 +157,32 @@ fun MovementsScreen(
             Modifier.fillMaxSize().padding(if (isTablet) 24.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
         ) {
-            item { SectionHeader(stringResource(R.string.movements_movimientos_recientes), "${visibleMovements.size} resultados") }
             item {
-                MovementsInsightCard(
-                    movements = visibleMovements,
-                    categories = state.categories,
-                    hidden = state.privacyMode
-                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        SectionHeader(stringResource(R.string.movements_movimientos_recientes), "${visibleMovements.size} resultados")
+                    }
+                    OutlinedButton(onClick = onExportMovements, enabled = !state.isExportingMovements && state.movementQueryFilters == activeFilters) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(ContaSpacing.xs))
+                        Text(stringResource(R.string.movements_export_csv))
+                    }
+                }
+            }
+            item {
+                result?.let { MovementsInsightCard(it.totals, state.privacyMode) }
+            }
+            if (state.isExportingMovements) {
+                item { InlineLoading(stringResource(R.string.movements_export_progress, state.exportLoadedCount, state.exportTotalCount)) }
+            }
+            state.lastExportPath?.let { path ->
+                item { StatusNote(stringResource(R.string.settings_ultima_exportacion), path) }
+            }
+            state.movementError?.let { error ->
+                item {
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { onMovementFiltersChanged(activeFilters) }) { Text(stringResource(R.string.rentals_property_months_retry)) }
+                }
             }
             item {
                 MovementQuickActions(
@@ -274,26 +297,29 @@ fun MovementsScreen(
                 )
             }
             if (state.isMovementsLoading) {
-                item { InlineLoading(stringResource(R.string.movements_actualizando_movimientos)) }
-                if (state.movements.isEmpty()) {
+                item { InlineLoading(stringResource(R.string.movements_load_progress, state.movementLoadedCount, state.movementTotalCount)) }
+                if (visibleMovements.isEmpty()) {
                     item { SkeletonCard(lines = 5) }
                     item { SkeletonCard(lines = 4) }
                 }
             }
             val groups = visibleMovements.groupBy {
-                when (groupMode) {
+                val label = when (groupMode) {
                     MovementGroupMode.Date -> it.date.take(10)
                     MovementGroupMode.Category -> it.categoryName ?: "Sin categoria"
                     MovementGroupMode.Account -> it.accountName ?: "Sin cuenta"
                 }
+                label to (accountsById[it.accountId]?.currency ?: "EUR")
             }
-            groups.forEach { (label, movements) ->
-                stickyHeader(key = "group-$label") {
+            groups.forEach { (group, movements) ->
+                val (label, currency) = group
+                stickyHeader(key = "group-$label-$currency") {
                     DayHeader(
                         label = if (groupMode == MovementGroupMode.Date) dayHeaderLabel(label) else label,
                         count = movements.size,
                         total = movements.sumOf { it.amount },
-                        hidden = state.privacyMode
+                        hidden = state.privacyMode,
+                        currency = currency
                     )
                 }
                 items(movements, key = { it.id.ifBlank { "${it.date}-${it.description}-${it.amount}" } }) { movement ->
@@ -310,7 +336,7 @@ fun MovementsScreen(
             }
             item {
                 PremiumEmptyState(
-                    show = state.movements.isEmpty() && !state.isMovementsLoading,
+                    show = result != null && visibleMovements.isEmpty() && !state.isMovementsLoading,
                     title = stringResource(R.string.movements_sin_movimientos_visibles),
                     detail = "Prueba a ampliar el periodo, limpiar filtros o refrescar desde la cabecera.",
                     iconRes = R.drawable.ic_receipt
@@ -322,7 +348,7 @@ fun MovementsScreen(
     selectedMovement?.let { movement ->
         MovementDetailSheet(
             movement = movement,
-            parts = state.movements.filter { other ->
+            parts = visibleMovements.filter { other ->
                 other.id != movement.id && (other.parentMovementId == movement.id ||
                     (movement.parentMovementId != null && other.parentMovementId == movement.parentMovementId))
             },
@@ -400,17 +426,19 @@ fun MovementQuickActions(
     onSaveFilter: () -> Unit,
     onRestoreFilter: () -> Unit
 ) {
-    FilterPanel {
-        CompactFilterSection(R.drawable.ic_receipt, "Accesos rapidos") {
-            FilterButton(stringResource(R.string.movements_pendientes), pendingActive, onPending)
-            FilterButton(stringResource(R.string.movements_gastos_mes), monthExpensesActive, onMonthExpenses)
-            FilterButton(stringResource(R.string.movements_ingresos_mes), monthIncomeActive, onMonthIncome)
-            FilterButton(stringResource(R.string.movements_vinculados), onlyLinked, onOnlyLinked)
-            FilterButton(stringResource(R.string.movements_duplicados), onlyDuplicates, onOnlyDuplicates)
-        }
-        CompactFilterSection(R.drawable.ic_settings, "Vista guardada") {
-            FilterButton(stringResource(R.string.movements_guardar_actual), false, onSaveFilter)
-            FilterButton(stringResource(R.string.movements_restaurar), hasSavedFilter, onRestoreFilter)
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        item { FilterButton(stringResource(R.string.movements_pendientes), pendingActive, onPending) }
+        item { FilterButton(stringResource(R.string.movements_gastos_mes), monthExpensesActive, onMonthExpenses) }
+        item { FilterButton(stringResource(R.string.movements_ingresos_mes), monthIncomeActive, onMonthIncome) }
+        item { FilterButton(stringResource(R.string.movements_vinculados), onlyLinked, onOnlyLinked) }
+        item { FilterButton(stringResource(R.string.movements_duplicados), onlyDuplicates, onOnlyDuplicates) }
+        item { FilterButton(stringResource(R.string.movements_guardar_actual), false, onSaveFilter) }
+        if (hasSavedFilter) {
+            item { FilterButton(stringResource(R.string.movements_restaurar), true, onRestoreFilter) }
         }
     }
 }
@@ -447,6 +475,7 @@ fun WalletMovementRow(
     val accent = categoryColor(category, if (movement.amount >= 0.0) ContaIncome else ContaDanger)
     val amountColor = if (movement.amount >= 0.0) ContaIncome else ContaExpense
     val accountName = movementAccountName(movement, accounts)
+    val currency = accounts.firstOrNull { it.id == movement.accountId }?.currency ?: "EUR"
     val link = movementLinkLabel(movement, debts, insurances)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -484,7 +513,7 @@ fun WalletMovementRow(
                 }
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
-                Text(signedMoney(movement.amount, hidden), color = amountColor, style = MaterialTheme.typography.amountSmall, fontWeight = FontWeight.Black)
+                Text(signedMoney(movement.amount, hidden, currency), color = amountColor, style = MaterialTheme.typography.amountSmall, fontWeight = FontWeight.Black)
                 if (!movement.reviewed) {
                     StatusChip(stringResource(R.string.movements_pend), ContaWarning)
                 }
@@ -709,17 +738,16 @@ enum class QuickRange {
     ThisMonth;
 
     fun activeLabel(): String = when (this) {
-        Last30Days -> "30 dias"
+        Last30Days -> "30 días"
         LastMonth -> "Mes pasado"
         ThisQuarter -> "Trimestre"
-        ThisYear -> "Anio"
-        LastYear -> "Anio pasado"
+        ThisYear -> "Año"
+        LastYear -> "Año pasado"
         ThisMonth -> "Mes"
         All -> "Todo"
     }
 
-    fun toDates(): Pair<String, String>? {
-        val today = LocalDate.now()
+    fun toDates(today: LocalDate = LocalDate.now()): Pair<String, String>? {
         val formatter = DateTimeFormatter.ISO_LOCAL_DATE
         return when (this) {
             All -> null
@@ -744,19 +772,8 @@ enum class QuickRange {
 }
 
 @Composable
-fun MovementsInsightCard(movements: List<Movement>, categories: List<CategoryOption>, hidden: Boolean) {
-    // Mismas reglas que el dashboard de la API: sin movimientos padre y ingreso/gasto segun el tipo de su categoria.
-    val parentIds = movements.mapNotNull { it.parentMovementId }.toSet()
-    val computable = movements.filter { it.id !in parentIds && !it.hasSplits }
-    fun sumOfType(type: String) = computable
-        .filter { movementCategory(it, categories)?.type.equals(type, ignoreCase = true) }
-        .sumOf { it.amount }
-    val income = sumOfType("income")
-    val expenseSigned = sumOfType("expense")
-    val expense = kotlin.math.abs(expenseSigned)
-    val net = income + expenseSigned
-    val total = (income + expense).takeIf { it > 0.0 } ?: 1.0
-
+fun MovementsInsightCard(totals: List<MovementTotal>, hidden: Boolean) {
+    val rows = totals.ifEmpty { listOf(MovementTotal("EUR", 0, 0.0, 0.0, 0.0)) }
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
@@ -764,30 +781,18 @@ fun MovementsInsightCard(movements: List<Movement>, categories: List<CategoryOpt
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text(stringResource(R.string.movements_resultado_visible), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                    Text(money(net, hidden), color = if (net >= 0.0) ContaIncome else ContaDanger, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+            rows.forEach { total ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.movements_resultado_visible) + " · " + total.currency, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                        Text(money(total.net, hidden, total.currency), color = if (total.net >= 0.0) ContaIncome else ContaDanger, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                    }
+                    StatusChip(stringResource(R.string.movements_mov, total.count), ExecutiveBlue)
                 }
-                StatusChip(stringResource(R.string.movements_mov, movements.size), ExecutiveBlue)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    Modifier
-                        .weight((income / total).toFloat().coerceAtLeast(0.08f))
-                        .height(8.dp)
-                        .background(ContaIncome, RoundedCornerShape(50))
-                )
-                Box(
-                    Modifier
-                        .weight((expense / total).toFloat().coerceAtLeast(0.08f))
-                        .height(8.dp)
-                        .background(ContaExpense, RoundedCornerShape(50))
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
-                PulseLine(stringResource(R.string.movements_ingresos), money(income, hidden), ContaIncome, Modifier.weight(1f))
-                PulseLine(stringResource(R.string.movements_gastos), money(expense, hidden), ContaExpense, Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
+                    PulseLine(stringResource(R.string.movements_ingresos), money(total.income, hidden, total.currency), ContaIncome, Modifier.weight(1f))
+                    PulseLine(stringResource(R.string.movements_gastos), money(total.expense, hidden, total.currency), ContaExpense, Modifier.weight(1f))
+                }
             }
         }
     }

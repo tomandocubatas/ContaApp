@@ -1,6 +1,8 @@
 package com.contaapp.android.core.cache
 
 import android.content.Context
+import java.io.File
+import java.security.MessageDigest
 import com.contaapp.android.core.AppConfig
 import com.contaapp.android.core.session.SecureCipher
 import com.contaapp.android.domain.BankAccountBalance
@@ -47,13 +49,16 @@ data class FinancialSnapshot(
 )
 
 class SnapshotStore(context: Context) {
-    // Cache cifrada en un fichero nuevo; la antigua (JSON en claro) se borra al crear el store.
-    private val prefs = context.getSharedPreferences("conta_snapshot_enc", Context.MODE_PRIVATE)
-    private val legacyPrefs = context.getSharedPreferences("conta_snapshot", Context.MODE_PRIVATE)
+    // Cache cifrada en ficheros individuales bajo filesDir/snapshots (evita cargar XMLs grandes en SharedPreferences).
+    private val appContext = context.applicationContext
+    private val snapshotsDir = File(appContext.filesDir, "snapshots").apply { mkdirs() }
     private val crypto = SecureCipher("contaapp_cache_key")
 
     init {
-        legacyPrefs.edit().clear().apply()
+        runCatching {
+            appContext.deleteSharedPreferences("conta_snapshot")
+            appContext.deleteSharedPreferences("conta_snapshot_enc")
+        }
     }
 
     fun save(snapshot: FinancialSnapshot) {
@@ -68,23 +73,51 @@ class SnapshotStore(context: Context) {
 
     fun load(key: String): FinancialSnapshot? = loadEncrypted(key.safeSnapshotKey())
 
-    private fun saveEncrypted(prefKey: String, snapshot: FinancialSnapshot) {
+    private fun saveEncrypted(fileKey: String, snapshot: FinancialSnapshot) {
         runCatching {
-            prefs.edit().putString(prefKey, crypto.encrypt(snapshot.toJson().toString())).apply()
+            snapshotsDir.mkdirs()
+            val encrypted = crypto.encrypt(snapshot.toJson().toString())
+            val target = File(snapshotsDir, "$fileKey.enc")
+            val temp = File(snapshotsDir, "$fileKey.tmp")
+            temp.writeText(encrypted, Charsets.UTF_8)
+            if (!temp.renameTo(target)) {
+                target.writeText(encrypted, Charsets.UTF_8)
+                temp.delete()
+            }
+            pruneOldSnapshots()
         }
     }
 
-    private fun loadEncrypted(prefKey: String): FinancialSnapshot? {
-        val raw = prefs.getString(prefKey, null)?.let(crypto::decrypt) ?: return null
+    private fun loadEncrypted(fileKey: String): FinancialSnapshot? {
+        val file = File(snapshotsDir, "$fileKey.enc")
+        if (!file.isFile) return null
+        val encoded = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return null
+        val raw = crypto.decrypt(encoded) ?: return null
         return runCatching { JSONObject(raw).toSnapshot() }.getOrNull()
     }
 
     fun clear() {
-        prefs.edit().clear().apply()
+        runCatching {
+            snapshotsDir.listFiles()?.forEach { it.delete() }
+        }
+    }
+
+    private fun pruneOldSnapshots() {
+        val extras = snapshotsDir.listFiles { f -> f.isFile && f.name.endsWith(".enc") && f.name != "home.enc" }
+            ?.sortedByDescending { it.lastModified() }
+            ?: return
+        extras.drop(MAX_EXTRA_SNAPSHOTS).forEach { it.delete() }
+    }
+
+    private companion object {
+        const val MAX_EXTRA_SNAPSHOTS = 6
     }
 }
 
-private fun String.safeSnapshotKey(): String = "snapshot_" + replace(Regex("[^A-Za-z0-9_.-]"), "_")
+private fun String.safeSnapshotKey(): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest(toByteArray(Charsets.UTF_8))
+    return "snap_" + digest.take(12).joinToString("") { "%02x".format(it) }
+}
 
 private fun FinancialSnapshot.toJson(): JSONObject {
     return JSONObject()
@@ -133,13 +166,15 @@ private fun CategoryOption.toJson() = JSONObject()
     .put("color", color)
     .put("icon", icon)
     .put("type", type)
+    .put("excludeFromAccounting", excludeFromAccounting)
 
 private fun JSONObject.toCategoryOption() = CategoryOption(
     id = optString("id"),
     name = optString("name", "Sin categoria"),
     color = optString("color").takeIf { it.isNotBlank() && it != "null" },
     icon = optString("icon").takeIf { it.isNotBlank() && it != "null" },
-    type = optString("type")
+    type = optString("type"),
+    excludeFromAccounting = optBoolean("excludeFromAccounting")
 )
 
 private fun DashboardSummary.toJson() = JSONObject()

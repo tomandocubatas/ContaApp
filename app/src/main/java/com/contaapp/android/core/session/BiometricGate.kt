@@ -1,7 +1,9 @@
 package com.contaapp.android.core.session
 
 import android.app.Activity
+import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
+import android.os.Build
 import android.os.CancellationSignal
 
 class BiometricGate(private val activity: Activity) {
@@ -10,14 +12,30 @@ class BiometricGate(private val activity: Activity) {
         onCancelOrError: (String) -> Unit
     ) {
         runCatching {
-            val prompt = BiometricPrompt.Builder(activity)
+            val builder = BiometricPrompt.Builder(activity)
                 .setTitle("Desbloquear ContaApp")
                 .setSubtitle("Confirma tu identidad para ver tus cuentas")
-                .setDescription("Los datos financieros permanecen bloqueados hasta validar tu huella o biometria.")
-                .setNegativeButton("Cancelar", activity.mainExecutor) { _, _ ->
-                    onCancelOrError("Autenticacion cancelada")
+                .setDescription("Los datos financieros permanecen bloqueados hasta validar tu huella, rostro o PIN.")
+
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                    builder.setAllowedAuthenticators(
+                        BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                    )
                 }
-                .build()
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
+                    @Suppress("DEPRECATION")
+                    builder.setDeviceCredentialAllowed(true)
+                }
+                else -> {
+                    builder.setNegativeButton("Cancelar", activity.mainExecutor) { _, _ ->
+                        onCancelOrError("Autenticación cancelada")
+                    }
+                }
+            }
+
+            val prompt = builder.build()
 
             prompt.authenticate(
                 CancellationSignal(),
@@ -32,12 +50,12 @@ class BiometricGate(private val activity: Activity) {
                     }
 
                     override fun onAuthenticationFailed() {
-                        onCancelOrError("Huella no reconocida")
+                        // El diálogo del sistema sigue abierto para reintentar; no cerramos ni marcamos error fatal.
                     }
                 }
             )
         }.onFailure { throwable ->
-            onCancelOrError(throwable.message ?: "Biometria no disponible")
+            onCancelOrError(throwable.message ?: "Biometría no disponible")
         }
     }
 }
