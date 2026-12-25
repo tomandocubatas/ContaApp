@@ -182,19 +182,28 @@ fun GlobalSearchCard(query: String, onQuery: (String) -> Unit, resultCount: Int)
         shape = RoundedCornerShape(ContaRadius.xl),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
+        Column(Modifier.padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
             OutlinedTextField(
                 value = query,
                 onValueChange = onQuery,
-                leadingIcon = { Icon(painterResource(R.drawable.ic_menu), contentDescription = null) },
-                label = { Text(stringResource(R.string.more_buscar_en_toda_la_cache)) },
+                leadingIcon = { Text("🔍", style = MaterialTheme.typography.bodyLarge) },
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        androidx.compose.material3.IconButton(onClick = { onQuery("") }) {
+                            Text("✕", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else null,
+                placeholder = { Text(stringResource(R.string.more_buscar_en_toda_la_cache)) },
                 singleLine = true,
+                shape = RoundedCornerShape(50),
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                if (query.isBlank()) "Movimientos, cuentas, deuda, seguros, alquileres y agenda" else "$resultCount coincidencias",
+                if (query.isBlank()) "Movimientos, cuentas, deuda, seguros, alquileres y agenda" else "$resultCount coincidencias encontradas",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(horizontal = ContaSpacing.xs)
             )
         }
     }
@@ -205,7 +214,7 @@ fun MoreSearchResultRow(result: MoreSearchResult, onOpen: (MoreSearchResult) -> 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.md),
+        shape = RoundedCornerShape(ContaRadius.lg),
         modifier = Modifier.fillMaxWidth().clickable { onOpen(result) }
     ) {
         Row(
@@ -214,7 +223,7 @@ fun MoreSearchResultRow(result: MoreSearchResult, onOpen: (MoreSearchResult) -> 
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(38.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.md)),
+                Modifier.size(40.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(painterResource(result.tab.iconRes), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
@@ -223,7 +232,13 @@ fun MoreSearchResultRow(result: MoreSearchResult, onOpen: (MoreSearchResult) -> 
                 Text(result.title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(result.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(result.type, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            StatusChip(result.type, MaterialTheme.colorScheme.primary)
+            Text(
+                "›",
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }

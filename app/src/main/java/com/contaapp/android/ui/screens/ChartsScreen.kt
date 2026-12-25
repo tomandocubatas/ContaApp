@@ -266,7 +266,7 @@ fun ChartSectionSelector(section: ChartSection, onSection: (ChartSection) -> Uni
 
 @Composable
 fun DebtSnapshotChartCard(state: ContaUiState) {
-    val visibleDebt = state.debtDetails.visibleDebtDetails()
+    val visibleDebt = state.debtDetails.visibleDebtDetails().take(5)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
@@ -274,14 +274,29 @@ fun DebtSnapshotChartCard(state: ContaUiState) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
-            ChartCardHeader(stringResource(R.string.charts_detalle_de_deuda), "prestamos y financiaciones")
-            visibleDebt.take(5).forEach { debt ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            ChartCardHeader(stringResource(R.string.charts_detalle_de_deuda), "préstamos y financiaciones")
+            visibleDebt.forEachIndexed { idx, debt ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .background(ContaDebt.copy(alpha = 0.14f), androidx.compose.foundation.shape.CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(painterResource(R.drawable.ic_credit_card), contentDescription = null, tint = ContaDebt, modifier = Modifier.size(18.dp))
+                    }
                     Column(Modifier.weight(1f)) {
                         Text(debt.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${debt.source} · ${debt.entity}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(money(debt.pendingAmount, state.privacyMode), color = ContaDebt, fontWeight = FontWeight.Bold)
+                }
+                if (idx < visibleDebt.lastIndex) {
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
                 }
             }
             EmptyHint(visibleDebt.isEmpty(), "No hay detalle de deuda activa disponible.")
@@ -291,6 +306,7 @@ fun DebtSnapshotChartCard(state: ContaUiState) {
 
 @Composable
 fun RentalsSnapshotChartCard(state: ContaUiState) {
+    val properties = state.rentalProperties.take(5)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
@@ -299,16 +315,32 @@ fun RentalsSnapshotChartCard(state: ContaUiState) {
     ) {
         Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
             ChartCardHeader(stringResource(R.string.charts_alquileres_por_propiedad), "rentabilidad y cashflow")
-            state.rentalProperties.take(5).forEach { property ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            properties.forEachIndexed { idx, property ->
+                val accent = if (property.profit >= 0.0) ContaIncome else ContaDanger
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .background(accent.copy(alpha = 0.14f), androidx.compose.foundation.shape.CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(painterResource(R.drawable.ic_home), contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                    }
                     Column(Modifier.weight(1f)) {
                         Text(property.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(stringResource(R.string.charts_margen, percent(property.profitability)), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text(money(property.profit, state.privacyMode), color = if (property.profit >= 0.0) ContaIncome else ContaDanger, fontWeight = FontWeight.Bold)
+                    Text(money(property.profit, state.privacyMode), color = accent, fontWeight = FontWeight.Bold)
+                }
+                if (idx < properties.lastIndex) {
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
                 }
             }
-            EmptyHint(state.rentalProperties.isEmpty(), "No hay propiedades con actividad en el periodo.")
+            EmptyHint(properties.isEmpty(), "No hay propiedades con actividad en el periodo.")
         }
     }
 }

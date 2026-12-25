@@ -168,6 +168,7 @@ fun AgendaHeader(
     onToday: () -> Unit,
     onNext: () -> Unit
 ) {
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
@@ -183,11 +184,32 @@ fun AgendaHeader(
             }
             if (isLoading) ThinProgressBar()
             Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = onPrevious, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(50)) {
+                OutlinedButton(
+                    onClick = {
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        onPrevious()
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                    shape = RoundedCornerShape(50)
+                ) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Mes anterior")
                 }
-                OutlinedButton(onClick = onToday, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(50)) { Text(stringResource(R.string.agenda_hoy)) }
-                OutlinedButton(onClick = onNext, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(50)) {
+                OutlinedButton(
+                    onClick = {
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        onToday()
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                    shape = RoundedCornerShape(50)
+                ) { Text(stringResource(R.string.agenda_hoy), fontWeight = FontWeight.Bold) }
+                OutlinedButton(
+                    onClick = {
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        onNext()
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                    shape = RoundedCornerShape(50)
+                ) {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Mes siguiente")
                 }
             }
@@ -353,30 +375,133 @@ fun AgendaEventRow(event: CalendarEvent, hidden: Boolean, onClick: () -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AgendaEventDialog(event: CalendarEvent, hidden: Boolean, onDismiss: () -> Unit) {
-    val accent = eventAccent(event)
-    AlertDialog(
+    val isIncome = event.direction == "income"
+    val accent = if (isIncome) Color(0xFF2EE8B6) else Color(0xFFFF7B7B)
+    val heroBrush = Brush.linearGradient(
+        listOf(Color(0xFF09213E), Color(0xFF111D35), Color(0xFF0C1524))
+    )
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var copied by remember(event.id, event.date) { mutableStateOf(false) }
+
+    androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.agenda_cerrar)) } },
-        title = { Text(event.label, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(46.dp).background(accent.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.md)), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(eventIcon(event)), contentDescription = null, tint = accent)
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ContaSpacing.lg)
+                .padding(bottom = ContaSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
+        ) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.36f)),
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(heroBrush, RoundedCornerShape(24.dp))
+                        .padding(ContaSpacing.lg),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+                ) {
+                    Box(
+                        Modifier
+                            .size(56.dp)
+                            .background(accent.copy(alpha = 0.16f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(painterResource(eventIcon(event)), contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text(event.typeLabel(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                        Text(money(event.signedAmount(), hidden), color = accent, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        event.typeLabel().uppercase(),
+                        color = Color.White.copy(alpha = 0.68f),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FitText(
+                        signedMoney(event.signedAmount(), hidden, event.currency),
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        event.label,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    StatusChip(
+                        if (event.confirmed) "✓ Movimiento confirmado" else "⏳ Proyección pendiente",
+                        if (event.confirmed) Color(0xFF2EE8B6) else Color(0xFFFBBF24)
+                    )
+                }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    val summary = "${event.label} · ${signedMoney(event.signedAmount(), hidden, event.currency)} (${event.date.toReadableDate()})"
+                    clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Evento Agenda ContaApp", summary))
+                    copied = true
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (copied) ContaIncome.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                )
+            ) {
+                Text(
+                    if (copied) "✓ Evento copiado" else "Copiar evento",
+                    color = if (copied) ContaIncome else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
+                shape = RoundedCornerShape(ContaRadius.xl)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Fecha", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(event.date.toReadableDate(), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Categoría", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(event.typeLabel(), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Estado", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(if (event.confirmed) "Confirmado" else "Previsto", color = if (event.confirmed) ContaIncome else ContaWarning, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                StatusChip(if (event.confirmed) "Movimiento confirmado" else "Proyeccion pendiente", if (event.confirmed) ContaTeal else ContaAmber)
-                Text(stringResource(R.string.agenda_fecha, event.date.toReadableDate()), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        },
-        shape = RoundedCornerShape(ContaRadius.xl)
-    )
+
+            androidx.compose.material3.Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(50)
+            ) {
+                Text(stringResource(R.string.agenda_cerrar), fontWeight = FontWeight.Bold)
+            }
+        }
+    }
 }
 
 data class AgendaCell(val number: Int?, val day: CalendarDay?)

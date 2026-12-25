@@ -62,33 +62,46 @@ fun SettingsScreen(
             }
             item { SectionHeader(stringResource(R.string.settings_apariencia_y_seguridad)) }
             item {
-                SettingsToggleRow(
-                    title = stringResource(R.string.settings_modo_oscuro),
-                    detail = "Paleta nocturna premium para revisar datos con menos brillo",
-                    checked = state.darkMode,
-                    iconRes = R.drawable.ic_visibility,
-                    onChange = onToggleDarkMode
-                )
-            }
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
-                item {
-                    SettingsToggleRow(
-                        title = "Color dinámico",
-                        detail = "Toma el acento del fondo de pantalla del sistema; los colores de ingreso y gasto no cambian",
-                        checked = state.dynamicColor,
-                        iconRes = R.drawable.ic_settings,
-                        onChange = onToggleDynamicColor
-                    )
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
+                    shape = RoundedCornerShape(ContaRadius.xl),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = ContaSpacing.xs)) {
+                        SettingsToggleItem(
+                            title = stringResource(R.string.settings_modo_oscuro),
+                            detail = "Paleta nocturna premium para revisar datos con menos brillo",
+                            checked = state.darkMode,
+                            iconRes = R.drawable.ic_visibility,
+                            onChange = onToggleDarkMode
+                        )
+                        if (android.os.Build.VERSION.SDK_INT >= 31) {
+                            androidx.compose.material3.HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = ContaSpacing.lg),
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)
+                            )
+                            SettingsToggleItem(
+                                title = "Color dinámico",
+                                detail = "Toma el acento del fondo de pantalla del sistema",
+                                checked = state.dynamicColor,
+                                iconRes = R.drawable.ic_settings,
+                                onChange = onToggleDynamicColor
+                            )
+                        }
+                        androidx.compose.material3.HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = ContaSpacing.lg),
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)
+                        )
+                        SettingsToggleItem(
+                            title = stringResource(R.string.settings_privacidad_por_defecto),
+                            detail = "Oculta importes al abrir la app y mantiene el layout estable",
+                            checked = state.privacyDefault,
+                            iconRes = R.drawable.ic_shield,
+                            onChange = onTogglePrivacyDefault
+                        )
+                    }
                 }
-            }
-            item {
-                SettingsToggleRow(
-                    title = stringResource(R.string.settings_privacidad_por_defecto),
-                    detail = "Oculta importes al abrir la app y mantiene el layout estable",
-                    checked = state.privacyDefault,
-                    iconRes = R.drawable.ic_shield,
-                    onChange = onTogglePrivacyDefault
-                )
             }
             item {
                 AutoLockCard(
@@ -329,30 +342,44 @@ fun SettingsHero(baseUrl: String) {
 }
 
 @Composable
-fun SettingsToggleRow(title: String, detail: String, checked: Boolean, iconRes: Int, onChange: () -> Unit) {
+fun SettingsToggleItem(title: String, detail: String, checked: Boolean, iconRes: Int, onChange: () -> Unit) {
     val onSurface = MaterialTheme.colorScheme.onSurface
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = ContaSpacing.lg, vertical = ContaSpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .background(ExecutiveBlue.copy(alpha = 0.12f), androidx.compose.foundation.shape.CircleShape)
+                .padding(10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            androidx.compose.material3.Icon(painterResource(iconRes), contentDescription = null, tint = ExecutiveBlue)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, color = onSurface)
+            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = {
+                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                onChange()
+            }
+        )
+    }
+}
+
+@Composable
+fun SettingsToggleRow(title: String, detail: String, checked: Boolean, iconRes: Int, onChange: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
         shape = RoundedCornerShape(ContaRadius.xl)
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(ContaSpacing.lg),
-            horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier.background(ExecutiveBlue.copy(alpha = 0.10f), RoundedCornerShape(ContaRadius.md)).padding(ContaSpacing.sm),
-                contentAlignment = Alignment.Center
-            ) {
-                androidx.compose.material3.Icon(painterResource(iconRes), contentDescription = null, tint = ExecutiveBlue)
-            }
-            Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.SemiBold, color = onSurface)
-                Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
-            Switch(checked = checked, onCheckedChange = { onChange() })
-        }
+        SettingsToggleItem(title = title, detail = detail, checked = checked, iconRes = iconRes, onChange = onChange)
     }
 }
 
