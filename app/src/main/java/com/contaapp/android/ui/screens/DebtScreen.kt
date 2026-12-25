@@ -311,14 +311,14 @@ fun DebtDetailRow(debt: DebtDetail, hidden: Boolean, onClick: () -> Unit) {
             Box(
                 Modifier
                     .size(44.dp)
-                    .background(statusColor.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.md)),
+                    .background(statusColor.copy(alpha = 0.14f), androidx.compose.foundation.shape.CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(painterResource(R.drawable.ic_credit_card), contentDescription = null, tint = statusColor, modifier = Modifier.size(22.dp))
+                Icon(painterResource(R.drawable.ic_credit_card), contentDescription = null, tint = statusColor, modifier = Modifier.size(21.dp))
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(debt.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${debt.entity} - ${nextPaymentText(debt)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(debt.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${debt.entity} · ${nextPaymentText(debt)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 ProgressBar(
                     progress = debt.monthlyPayment / (debt.pendingAmount.takeIf { it > 0 } ?: 1.0),
                     color = statusColor
@@ -326,9 +326,15 @@ fun DebtDetailRow(debt: DebtDetail, hidden: Boolean, onClick: () -> Unit) {
                 Text("Cuota ${money(debt.monthlyPayment, hidden)} · ${if (debt.pendingAmount > 0) "%.1f".format(java.util.Locale("es", "ES"), debt.monthlyPayment / debt.pendingAmount * 100) else "0"}% del pendiente", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(money(debt.pendingAmount, hidden), fontWeight = FontWeight.Bold)
-                Text(money(debt.monthlyPayment, hidden), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(money(debt.pendingAmount, hidden), fontWeight = FontWeight.Black)
+                Text(money(debt.monthlyPayment, hidden), color = statusColor, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             }
+            Text(
+                "›",
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
@@ -342,61 +348,135 @@ fun DebtDetailDialog(
     val monthsLeft = if (debt.monthlyPayment > 0.0) kotlin.math.ceil(debt.pendingAmount / debt.monthlyPayment).toInt() else null
     val monthlyRatio = debt.monthlyPayment / (debt.pendingAmount.takeIf { it > 0.0 } ?: 1.0)
     val statusColor = when {
-        debt.status.equals("overdue", true) -> ContaDanger
-        debt.status.equals("warning", true) -> ContaWarning
-        else -> ContaTeal
+        debt.status.equals("overdue", true) -> Color(0xFFFF7B7B)
+        debt.status.equals("warning", true) -> Color(0xFFFBBF24)
+        else -> Color(0xFF2EE8B6)
     }
-    AlertDialog(
+    val heroBrush = Brush.linearGradient(
+        listOf(Color(0xFF2B1221), Color(0xFF1A1633), Color(0xFF0C1524))
+    )
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var copied by remember(debt.id) { mutableStateOf(false) }
+
+    androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.debt_cerrar)) }
-        },
-        title = { Text(debt.name) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)),
-                    shape = RoundedCornerShape(ContaRadius.xl)
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ContaSpacing.lg)
+                .padding(bottom = ContaSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
+        ) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, statusColor.copy(alpha = 0.38f)),
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(heroBrush, RoundedCornerShape(24.dp))
+                        .padding(ContaSpacing.lg),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md), verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                Modifier.size(50.dp).background(statusColor.copy(alpha = 0.14f), RoundedCornerShape(ContaRadius.lg)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(painterResource(R.drawable.ic_credit_card), contentDescription = null, tint = statusColor, modifier = Modifier.size(26.dp))
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(debt.entity, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${debt.source} · ${debt.type}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            }
-                            StatusChip(debt.status.ifBlank { "Activo" }, statusColor)
-                        }
-                        Text(stringResource(R.string.debt_pendiente), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                        Text(money(debt.pendingAmount, hidden), color = statusColor, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
-                        ProgressBar(progress = monthlyRatio.coerceIn(0.0, 1.0), color = statusColor)
-                        Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                            LightHeroMiniMetric(stringResource(R.string.debt_meses_est), monthsLeft?.toString() ?: "N/D", ContaAmber, Modifier.weight(1f))
-                            LightHeroMiniMetric(stringResource(R.string.debt_cuota), money(debt.monthlyPayment, hidden), ContaTeal, Modifier.weight(1f))
-                        }
+                    Box(
+                        Modifier
+                            .size(56.dp)
+                            .background(statusColor.copy(alpha = 0.16f), androidx.compose.foundation.shape.CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(painterResource(R.drawable.ic_credit_card), contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
                     }
-                }
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-                    shape = RoundedCornerShape(ContaRadius.lg)
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
-                        DetailLine(stringResource(R.string.debt_proximo_pago), nextPaymentText(debt))
-                        DetailLine(stringResource(R.string.debt_cuota_mensual), money(debt.monthlyPayment, hidden))
-                        DetailLine(stringResource(R.string.debt_origen), debt.source)
-                        DetailLine(stringResource(R.string.debt_tipo), debt.type)
+                    Text(
+                        debt.entity.uppercase(),
+                        color = Color.White.copy(alpha = 0.68f),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FitText(
+                        money(debt.pendingAmount, hidden),
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        debt.name,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    ProgressBar(progress = monthlyRatio.coerceIn(0.0, 1.0), color = statusColor)
+                    Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                        DarkMiniMetric(stringResource(R.string.debt_meses_est), monthsLeft?.let { "$it meses" } ?: "N/D", Color(0xFFFBBF24), Modifier.weight(1f))
+                        DarkMiniMetric(stringResource(R.string.debt_cuota), money(debt.monthlyPayment, hidden), statusColor, Modifier.weight(1f))
                     }
                 }
             }
-        },
-        shape = RoundedCornerShape(ContaRadius.xl)
-    )
+
+            OutlinedButton(
+                onClick = {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    val summary = "${debt.name} (${debt.entity}) · Pendiente: ${money(debt.pendingAmount, hidden)} · Cuota: ${money(debt.monthlyPayment, hidden)}"
+                    clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Deuda ContaApp", summary))
+                    copied = true
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (copied) ContaIncome.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                )
+            ) {
+                Text(
+                    if (copied) "✓ Resumen copiado" else "Copiar ficha de deuda",
+                    color = if (copied) ContaIncome else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
+                shape = RoundedCornerShape(ContaRadius.xl)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
+                    DebtInfoRow(stringResource(R.string.debt_proximo_pago), nextPaymentText(debt))
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                    DebtInfoRow(stringResource(R.string.debt_cuota_mensual), money(debt.monthlyPayment, hidden))
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                    DebtInfoRow(stringResource(R.string.debt_origen), debt.source)
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                    DebtInfoRow(stringResource(R.string.debt_tipo), debt.type)
+                }
+            }
+
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(50)
+            ) {
+                Text(stringResource(R.string.debt_cerrar), fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DebtInfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.width(ContaSpacing.md))
+        Text(value, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable

@@ -494,20 +494,30 @@ fun ChartPeriodPanel(
     chartMode: FinancialChartMode,
     onChartMode: (FinancialChartMode) -> Unit
 ) {
-    FilterPanel {
+    var showCustomDates by remember { mutableStateOf(dateFrom.isNotBlank() || dateTo.isNotBlank()) }
+    Column(verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
         PremiumPeriodSelector(
             selected = range,
             onSelected = onRange,
             title = stringResource(R.string.charts_periodo_de_graficas),
-            detail = "El historico se recalcula con este rango"
+            detail = "El histórico se recalcula con este rango"
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-            OutlinedTextField(value = dateFrom, onValueChange = onDateFrom, label = { Text(stringResource(R.string.charts_desde)) }, singleLine = true, modifier = Modifier.weight(1f))
-            OutlinedTextField(value = dateTo, onValueChange = onDateTo, label = { Text(stringResource(R.string.charts_hasta)) }, singleLine = true, modifier = Modifier.weight(1f))
-        }
-        CompactFilterSection(R.drawable.ic_chart, "Modo de grafica") {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             FinancialChartMode.entries.forEach { mode ->
                 FilterButton(mode.label, chartMode == mode) { onChartMode(mode) }
+            }
+            FilterButton(if (showCustomDates) "📅 Ocultar fechas" else "📅 Fechas", showCustomDates) {
+                showCustomDates = !showCustomDates
+            }
+        }
+        if (showCustomDates) {
+            Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(value = dateFrom, onValueChange = onDateFrom, label = { Text(stringResource(R.string.charts_desde)) }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(value = dateTo, onValueChange = onDateTo, label = { Text(stringResource(R.string.charts_hasta)) }, singleLine = true, modifier = Modifier.weight(1f))
             }
         }
     }

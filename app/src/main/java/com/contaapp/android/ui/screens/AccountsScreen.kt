@@ -426,64 +426,141 @@ fun AccountDetailDialog(
     val income = movements.filter { it.amount > 0.0 }.sumOf { it.amount }
     val expense = movements.filter { it.amount < 0.0 }.sumOf { kotlin.math.abs(it.amount) }
     val net = income - expense
-    AlertDialog(
+    val isPositive = account.balance >= 0.0
+    val accent = if (isPositive) Color(0xFF2EE8B6) else Color(0xFFFF7B7B)
+    val vaultBrush = Brush.linearGradient(
+        listOf(Color(0xFF07233E), Color(0xFF0A1D35), Color(0xFF0C1524))
+    )
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var copied by remember(account.id) { mutableStateOf(false) }
+
+    androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.accounts_cerrar)) }
-        },
-        title = { Text(account.accountName.ifBlank { "Cuenta" }) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ContaSpacing.lg)
+                .padding(bottom = ContaSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
+        ) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.36f)),
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(vaultBrush, RoundedCornerShape(24.dp))
+                        .padding(ContaSpacing.lg),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+                ) {
+                    Box(
+                        Modifier
+                            .size(56.dp)
+                            .background(accent.copy(alpha = 0.16f), androidx.compose.foundation.shape.CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(painterResource(R.drawable.ic_bank), contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                    }
+                    Text(
+                        account.bankName.ifBlank { "Banco" }.uppercase(),
+                        color = Color.White.copy(alpha = 0.68f),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FitText(
+                        money(account.balance, hidden, account.currency),
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        account.accountName.ifBlank { "Cuenta" },
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
+                        StatusChip(account.currency, Color(0xFF7DD3FC))
+                        StatusChip(if (isPositive) "✓ Saldo positivo" else "En negativo", accent)
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    val summary = "${account.bankName} · ${account.accountName}: ${money(account.balance, hidden, account.currency)}"
+                    clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Cuenta ContaApp", summary))
+                    copied = true
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (copied) ContaIncome.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                )
+            ) {
+                Text(
+                    if (copied) "✓ Resumen copiado" else "Copiar saldo de cuenta",
+                    color = if (copied) ContaIncome else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            if (movements.isNotEmpty()) {
+                Text(stringResource(R.string.accounts_resumen_visible), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                    AccountDetailMetric(stringResource(R.string.accounts_ingresos), money(income, hidden, account.currency), ContaIncome, Modifier.weight(1f))
+                    AccountDetailMetric(stringResource(R.string.accounts_gastos), money(expense, hidden, account.currency), ContaExpense, Modifier.weight(1f))
+                    AccountDetailMetric(stringResource(R.string.accounts_neto), money(net, hidden, account.currency), if (net >= 0.0) ContaIncome else ContaDanger, Modifier.weight(1f))
+                }
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = if (account.balance >= 0.0) ContaIncome.copy(alpha = 0.12f) else ContaDanger.copy(alpha = 0.12f)),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
                     shape = RoundedCornerShape(ContaRadius.xl)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(account.bankName.ifBlank { "Banco" }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                                Text(money(account.balance, hidden), color = if (account.balance >= 0.0) ContaIncome else ContaDanger, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.accounts_actividad_reciente), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                        val recent = movements.sortedByDescending { it.date }.take(4)
+                        recent.forEachIndexed { index, movement ->
+                            AccountMovementMiniRow(movement, hidden)
+                            if (index < recent.lastIndex) {
+                                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
                             }
-                            Box(
-                                Modifier.size(48.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(ContaRadius.lg)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(painterResource(R.drawable.ic_bank), contentDescription = null, tint = if (account.balance >= 0.0) ContaIncome else ContaDanger)
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                            StatusChip(account.currency, MaterialTheme.colorScheme.primary)
-                            StatusChip(if (account.balance >= 0.0) "Saldo positivo" else "En negativo", if (account.balance >= 0.0) ContaIncome else ContaDanger)
                         }
                     }
                 }
-                DetailLine(stringResource(R.string.accounts_cuenta), account.accountName.ifBlank { "Cuenta" })
-                DetailLine(stringResource(R.string.accounts_identificador), account.id.ifBlank { "No informado" })
-                if (movements.isNotEmpty()) {
-                    Text(stringResource(R.string.accounts_resumen_visible), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                        AccountDetailMetric(stringResource(R.string.accounts_ingresos), money(income, hidden), ContaIncome, Modifier.weight(1f))
-                        AccountDetailMetric(stringResource(R.string.accounts_gastos), money(expense, hidden), ContaExpense, Modifier.weight(1f))
-                        AccountDetailMetric(stringResource(R.string.accounts_neto), money(net, hidden), if (net >= 0.0) ContaIncome else ContaDanger, Modifier.weight(1f))
-                    }
-                    Text(stringResource(R.string.accounts_actividad_reciente), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                    movements.sortedByDescending { it.date }.take(4).forEach { movement ->
-                        AccountMovementMiniRow(movement, hidden)
-                    }
-                } else {
-                    EmptyHint(true, "No hay movimientos visibles vinculados a esta cuenta en la cache actual.")
-                }
+            } else {
+                EmptyHint(true, "No hay movimientos visibles vinculados a esta cuenta en la caché actual.")
             }
-        },
-        shape = RoundedCornerShape(ContaRadius.xl)
-    )
+
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(50)
+            ) {
+                Text(stringResource(R.string.accounts_cerrar), fontWeight = FontWeight.Bold)
+            }
+        }
+    }
 }
 
 @Composable
 fun AccountMovementMiniRow(movement: com.contaapp.android.domain.Movement, hidden: Boolean) {
     val accent = if (movement.amount >= 0.0) ContaIncome else ContaDanger
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(30.dp).background(accent.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.md)), contentAlignment = Alignment.Center) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(34.dp).background(accent.copy(alpha = 0.12f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
             Icon(painterResource(movementIcon(movement)), contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -497,11 +574,13 @@ fun AccountMovementMiniRow(movement: com.contaapp.android.domain.Movement, hidde
 @Composable
 fun AccountDetailMetric(title: String, value: String, color: Color, modifier: Modifier = Modifier) {
     Column(
-        modifier.background(color.copy(alpha = 0.10f), RoundedCornerShape(ContaRadius.md)).padding(ContaSpacing.sm),
+        modifier
+            .background(color.copy(alpha = 0.10f), RoundedCornerShape(ContaRadius.lg))
+            .padding(ContaSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        Text(value, color = color, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(value, color = color, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium)
     }
 }
 

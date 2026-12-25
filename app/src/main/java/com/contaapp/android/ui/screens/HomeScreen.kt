@@ -290,19 +290,22 @@ data class AgendaEntry(
 @Composable
 fun AgendaRow(entry: AgendaEntry, hidden: Boolean) {
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(40.dp).background(entry.accent.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.md)),
+            Modifier
+                .size(42.dp)
+                .background(entry.accent.copy(alpha = 0.14f), CircleShape)
+                .border(0.8.dp, entry.accent.copy(alpha = 0.28f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(painterResource(entry.iconRes), contentDescription = null, tint = entry.accent, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(entry.title.privacySafeTitle(hidden), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${entry.typeLabel} · ${money(entry.amount, hidden)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${entry.typeLabel} · ${signedMoney(entry.amount, hidden)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         StatusChip(entry.date, entry.accent)
     }
@@ -313,10 +316,12 @@ fun HomePeriodComparisonCard(state: ContaUiState) {
     val dashboard = state.dashboard ?: return
     val series = state.charts.financialSeries
     val periodLabel = if (series.size >= 2) {
-        "${series.first().label.toAxisLabel()} -> ${series.last().label.toAxisLabel()}"
+        "${series.first().label.toAxisLabel()} → ${series.last().label.toAxisLabel()}"
     } else {
         "Periodo actual"
     }
+    val totalFlow = (dashboard.income + dashboard.expense).takeIf { it > 0.0 } ?: 1.0
+    val incomeShare = (dashboard.income / totalFlow).coerceIn(0.0, 1.0)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
@@ -330,6 +335,7 @@ fun HomePeriodComparisonCard(state: ContaUiState) {
                 ComparisonMetric(stringResource(R.string.home_gastos), dashboard.expense, ContaExpense, state.privacyMode, Modifier.weight(1f))
                 ComparisonMetric(stringResource(R.string.home_balance), dashboard.net, if (dashboard.net >= 0.0) ContaIncome else ContaDanger, state.privacyMode, Modifier.weight(1f))
             }
+            ProgressBar(progress = incomeShare, color = if (dashboard.net >= 0.0) ContaIncome else ContaExpense)
         }
     }
 }
@@ -375,7 +381,8 @@ private fun String.privacySafeTitle(hidden: Boolean): String {
 fun ComparisonMetric(title: String, value: Double, color: Color, hidden: Boolean, modifier: Modifier = Modifier, valueText: String? = null) {
     Column(
         modifier
-            .background(color.copy(alpha = 0.10f), RoundedCornerShape(ContaRadius.md))
+            .background(color.copy(alpha = 0.09f), RoundedCornerShape(ContaRadius.lg))
+            .border(0.8.dp, color.copy(alpha = 0.24f), RoundedCornerShape(ContaRadius.lg))
             .padding(ContaSpacing.md),
         verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)
     ) {

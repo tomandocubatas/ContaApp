@@ -396,10 +396,10 @@ fun InsurancePolicyRow(policy: InsurancePolicy, hidden: Boolean, onClick: () -> 
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    Modifier.size(44.dp).background(accent.copy(alpha = 0.14f), RoundedCornerShape(ContaRadius.md)),
+                    Modifier.size(44.dp).background(accent.copy(alpha = 0.14f), androidx.compose.foundation.shape.CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(painterResource(R.drawable.ic_shield), contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+                    Icon(painterResource(R.drawable.ic_shield), contentDescription = null, tint = accent, modifier = Modifier.size(21.dp))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(policy.name.ifBlank { "Seguro" }, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -412,6 +412,12 @@ fun InsurancePolicyRow(policy: InsurancePolicy, hidden: Boolean, onClick: () -> 
                     Text(money(policy.annualPremium, hidden), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black)
                     Text(insuranceStatusLabel(policy.status) ?: urgency.label, color = accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
+                Text(
+                    "›",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
                 StatusChip(insuranceTypeLabel(policy.type), accent, Modifier.weight(1f))
@@ -419,14 +425,6 @@ fun InsurancePolicyRow(policy: InsurancePolicy, hidden: Boolean, onClick: () -> 
             }
             policy.coverage?.let {
                 Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(stringResource(R.string.insurance_toca_para_ver_coberturas_prima_y_est), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                Text(stringResource(R.string.insurance_ver_detalle), color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -436,55 +434,147 @@ fun InsurancePolicyRow(policy: InsurancePolicy, hidden: Boolean, onClick: () -> 
 fun InsurancePolicyDetailDialog(policy: InsurancePolicy, hidden: Boolean, onDismiss: () -> Unit) {
     val date = policy.renewalDate ?: policy.endDate
     val urgency = insuranceUrgency(date)
-    AlertDialog(
+    val accent = when (urgency) {
+        InsuranceUrgency.Expired -> Color(0xFFFF7B7B)
+        InsuranceUrgency.Soon -> Color(0xFFFBBF24)
+        InsuranceUrgency.Future -> Color(0xFF2EE8B6)
+        InsuranceUrgency.Unknown -> Color(0xFF7DD3FC)
+    }
+    val heroBrush = Brush.linearGradient(
+        listOf(Color(0xFF062C2B), Color(0xFF0B1E36), Color(0xFF0C1524))
+    )
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var copied by remember(policy.id) { mutableStateOf(false) }
+
+    androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.insurance_cerrar)) }
-        },
-        title = { Text(policy.name.ifBlank { "Detalle del seguro" }) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
-                val accent = when (urgency) {
-                    InsuranceUrgency.Expired -> ContaDanger
-                    InsuranceUrgency.Soon -> ContaWarning
-                    InsuranceUrgency.Future -> ContaTeal
-                    InsuranceUrgency.Unknown -> MaterialTheme.colorScheme.primary
-                }
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = 0.12f)),
-                    shape = RoundedCornerShape(ContaRadius.xl)
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ContaSpacing.lg)
+                .padding(bottom = ContaSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
+        ) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.38f)),
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(heroBrush, RoundedCornerShape(24.dp))
+                        .padding(ContaSpacing.lg),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(policy.company ?: "Compania no informada", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                                Text(money(policy.annualPremium, hidden), color = accent, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(ContaRadius.lg)), contentAlignment = Alignment.Center) {
-                                Icon(painterResource(R.drawable.ic_shield), contentDescription = null, tint = accent)
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                            StatusChip(insuranceStatusLabel(policy.status) ?: urgency.label, accent)
-                            StatusChip(renewalChipText(urgency, date), accent)
-                        }
+                    Box(
+                        Modifier
+                            .size(56.dp)
+                            .background(accent.copy(alpha = 0.16f), androidx.compose.foundation.shape.CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(painterResource(R.drawable.ic_shield), contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                    }
+                    Text(
+                        (policy.company ?: "Compañía no informada").uppercase(),
+                        color = Color.White.copy(alpha = 0.68f),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FitText(
+                        money(policy.annualPremium, hidden),
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        policy.name.ifBlank { "Detalle del seguro" },
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "${money(policy.annualPremium / 12.0, hidden)}/mes estimado",
+                        color = Color.White.copy(alpha = 0.72f),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
+                        StatusChip(insuranceStatusLabel(policy.status) ?: urgency.label, accent)
+                        StatusChip(renewalChipText(urgency, date), accent)
                     }
                 }
-                DetailLine(stringResource(R.string.insurance_compania), policy.company ?: "No informada")
-                DetailLine(stringResource(R.string.insurance_tipo), policy.type.ifBlank { "No informado" })
-                DetailLine(stringResource(R.string.insurance_numero_de_poliza), policy.policyNumber ?: "No informado")
-                DetailLine(stringResource(R.string.insurance_estado_tecnico), insuranceStatusLabel(policy.status) ?: stringResource(R.string.insurance_no_informado))
-                DetailLine(stringResource(R.string.insurance_prima_anual), money(policy.annualPremium, hidden))
-                DetailLine(stringResource(R.string.insurance_prima_mensual), money(policy.annualPremium / 12.0, hidden))
-                DetailLine(stringResource(R.string.insurance_periodicidad), policy.periodicity ?: "No informada")
-                DetailLine(stringResource(R.string.insurance_renovacion), date?.take(10) ?: "Sin fecha")
-                DetailLine(stringResource(R.string.insurance_estado), urgency.label)
-                DetailLine(stringResource(R.string.insurance_cobertura), policy.coverage ?: "No informada")
-                DetailLine(stringResource(R.string.insurance_identificador), policy.id.ifBlank { "No informado" })
             }
-        },
-        shape = RoundedCornerShape(ContaRadius.xl)
-    )
+
+            OutlinedButton(
+                onClick = {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    val summary = "${policy.name} (${policy.company ?: "N/D"}) · Póliza: ${policy.policyNumber ?: "N/D"} · Prima: ${money(policy.annualPremium, hidden)}/año"
+                    clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Seguro ContaApp", summary))
+                    copied = true
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (copied) ContaIncome.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                )
+            ) {
+                Text(
+                    if (copied) "✓ Póliza copiada" else "Copiar datos de póliza",
+                    color = if (copied) ContaIncome else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
+                shape = RoundedCornerShape(ContaRadius.xl)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {
+                    InsuranceInfoRow(stringResource(R.string.insurance_compania), policy.company ?: "No informada")
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                    InsuranceInfoRow(stringResource(R.string.insurance_tipo), insuranceTypeLabel(policy.type))
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                    InsuranceInfoRow(stringResource(R.string.insurance_numero_de_poliza), policy.policyNumber ?: "No informado")
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                    InsuranceInfoRow(stringResource(R.string.insurance_periodicidad), policy.periodicity ?: "No informada")
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                    InsuranceInfoRow(stringResource(R.string.insurance_renovacion), date?.take(10) ?: "Sin fecha")
+                    policy.coverage?.takeIf { it.isNotBlank() }?.let { cov ->
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                        DetailLine(stringResource(R.string.insurance_cobertura), cov)
+                    }
+                }
+            }
+
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(50)
+            ) {
+                Text(stringResource(R.string.insurance_cerrar), fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsuranceInfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.width(ContaSpacing.md))
+        Text(value, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 enum class InsuranceUrgency(val label: String) {

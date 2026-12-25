@@ -65,6 +65,47 @@ fun NotificationsScreen(
                 SectionHeader("Bandeja de avisos", "${state.unreadNotificationsCount} sin leer")
             }
             item {
+                val hasUnread = state.unreadNotificationsCount > 0
+                val heroAccent = if (hasUnread) androidx.compose.ui.graphics.Color(0xFFFBBF24) else androidx.compose.ui.graphics.Color(0xFF2EE8B6)
+                val heroBrush = androidx.compose.ui.graphics.Brush.linearGradient(
+                    listOf(
+                        androidx.compose.ui.graphics.Color(0xFF1A1438),
+                        androidx.compose.ui.graphics.Color(0xFF0E1A33),
+                        androidx.compose.ui.graphics.Color(0xFF0C1524)
+                    )
+                )
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, heroAccent.copy(alpha = 0.36f)),
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(heroBrush, RoundedCornerShape(24.dp))
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("CENTRO DE AVISOS", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            StatusChip(if (hasUnread) "🔔 Activos" else "✨ Al día", heroAccent)
+                        }
+                        Text(
+                            if (hasUnread) "${state.unreadNotificationsCount} ${if (state.unreadNotificationsCount == 1) "aviso pendiente" else "avisos pendientes"}" else "Sin alertas pendientes",
+                            color = androidx.compose.ui.graphics.Color.White,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Black
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
+                            DarkMiniMetric("Sin leer", "${state.unreadNotificationsCount}", heroAccent, Modifier.weight(1f))
+                            DarkMiniMetric("Historial", "${state.notifications.size}", androidx.compose.ui.graphics.Color(0xFF7DD3FC), Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+            item {
                 Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
                     FilterButton("Pendientes (${state.unreadNotificationsCount})", onlyPending) { onlyPending = true }
                     FilterButton("Todas (${state.notifications.size})", !onlyPending) { onlyPending = false }
@@ -108,41 +149,52 @@ private fun RemoteNotificationCard(notice: RemoteNotification) {
         shape = RoundedCornerShape(ContaRadius.lg),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(ContaSpacing.md), verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (!notice.read) {
-                        Box(Modifier.size(8.dp).background(accent, CircleShape))
+        Row(
+            Modifier.fillMaxWidth().padding(ContaSpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier
+                    .size(width = 4.dp, height = 44.dp)
+                    .background(if (!notice.read) accent else accent.copy(alpha = 0.25f), RoundedCornerShape(50))
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (!notice.read) {
+                            Box(Modifier.size(8.dp).background(accent, CircleShape))
+                        }
+                        Text(
+                            notice.title,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = if (notice.read) FontWeight.Medium else FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
+                    StatusChip(priorityLabel, accent)
+                }
+                if (notice.message.isNotBlank()) {
                     Text(
-                        notice.title,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = if (notice.read) FontWeight.Medium else FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        notice.message,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
-                StatusChip(priorityLabel, accent)
-            }
-            if (notice.message.isNotBlank()) {
-                Text(
-                    notice.message,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            val meta = listOfNotNull(
-                notice.createdAt.take(10).takeIf { it.isNotBlank() },
-                if (notice.times > 1) "×${notice.times} avisos" else null,
-                notice.snoozedUntil?.take(10)?.let { "Pospuesto hasta $it" },
-                if (notice.read) "Leído" else null
-            ).joinToString(" · ")
-            if (meta.isNotBlank()) {
-                Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                val meta = listOfNotNull(
+                    notice.createdAt.take(10).takeIf { it.isNotBlank() },
+                    if (notice.times > 1) "×${notice.times} avisos" else null,
+                    notice.snoozedUntil?.take(10)?.let { "Pospuesto hasta $it" },
+                    if (notice.read) "Leído" else null
+                ).joinToString(" · ")
+                if (meta.isNotBlank()) {
+                    Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
     }

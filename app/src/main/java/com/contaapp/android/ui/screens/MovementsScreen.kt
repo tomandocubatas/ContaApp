@@ -164,10 +164,15 @@ fun MovementsScreen(
                     Box(Modifier.weight(1f)) {
                         SectionHeader(stringResource(R.string.movements_movimientos_recientes), "${visibleMovements.size} resultados")
                     }
-                    OutlinedButton(onClick = onExportMovements, enabled = !state.isExportingMovements && state.movementQueryFilters == activeFilters) {
-                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    OutlinedButton(
+                        onClick = onExportMovements,
+                        enabled = !state.isExportingMovements && state.movementQueryFilters == activeFilters,
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(ContaSpacing.xs))
-                        Text(stringResource(R.string.movements_export_csv))
+                        Text(stringResource(R.string.movements_export_csv), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
