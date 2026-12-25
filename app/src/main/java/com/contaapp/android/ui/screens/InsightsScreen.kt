@@ -99,7 +99,7 @@ private fun FxWealthCard(wealth: FxWealthSummary, hidden: Boolean) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(),
-        border = ContaCardDefaults.border(),
+        border = ContaCardDefaults.accentBorder(MaterialTheme.colorScheme.primary),
         shape = RoundedCornerShape(ContaRadius.xl),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -177,7 +177,7 @@ private fun FinancialHealthCard(health: FinancialHealthSummary) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(),
-        border = ContaCardDefaults.border(),
+        border = ContaCardDefaults.accentBorder(MaterialTheme.colorScheme.primary),
         shape = RoundedCornerShape(ContaRadius.xl),
         modifier = Modifier.fillMaxWidth()
     ) {

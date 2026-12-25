@@ -97,7 +97,7 @@ fun BudgetsScreen(
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = ContaCardDefaults.elevation(),
-                        border = ContaCardDefaults.border(),
+                        border = ContaCardDefaults.accentBorder(accent),
                         shape = RoundedCornerShape(ContaRadius.xl),
                         modifier = Modifier.fillMaxWidth()
                     ) {

@@ -460,10 +460,12 @@ fun HeroMiniMetric(label: String, value: String, color: Color, modifier: Modifie
 @Composable
 fun LightHeroMiniMetric(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     Column(
-        modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.78f), RoundedCornerShape(ContaRadius.md)).padding(ContaSpacing.sm),
+        modifier
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.84f), RoundedCornerShape(ContaRadius.lg))
+            .padding(horizontal = ContaSpacing.md, vertical = ContaSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)
     ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f), style = MaterialTheme.typography.labelMedium)
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         FitText(value, color = color, fontWeight = FontWeight.Black)
     }
 }
@@ -474,7 +476,7 @@ fun HomeQuickMetrics(dashboard: DashboardSummary?, hidden: Boolean, isTablet: Bo
     val metrics = listOf(
         ExecutiveMetricSpec("Ingresos", money(dashboard?.income ?: 0.0, hidden), "+ actividad", R.drawable.ic_bank, ContaIncome, listOf(2.0, 3.0, 3.4, 4.0, 4.8, 5.2)),
         ExecutiveMetricSpec("Gastos", money(dashboard?.expense ?: 0.0, hidden), "control mensual", R.drawable.ic_receipt, ContaExpense, listOf(3.0, 3.6, 3.1, 4.0, 3.8, 4.2)),
-        ExecutiveMetricSpec("Deuda", money(activeDebt?.takeIf { it > 0.0 } ?: dashboard?.totalDebts ?: 0.0, hidden), "exposicion", R.drawable.ic_credit_card, ContaDebt, listOf(5.0, 4.8, 4.6, 4.4, 4.1, 3.9)),
+        ExecutiveMetricSpec("Deuda", money(activeDebt?.takeIf { it > 0.0 } ?: dashboard?.totalDebts ?: 0.0, hidden), "exposición", R.drawable.ic_credit_card, ContaDebt, listOf(5.0, 4.8, 4.6, 4.4, 4.1, 3.9)),
         ExecutiveMetricSpec(stringResource(R.string.home_pendientes), pendingReview.toString(), stringResource(R.string.home_movimientos_por_revisar), R.drawable.ic_shield, ExecutiveBlue, listOf(1.0, 2.0, 2.8, 3.4, 4.2, 5.0))
     )
     Column(verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {

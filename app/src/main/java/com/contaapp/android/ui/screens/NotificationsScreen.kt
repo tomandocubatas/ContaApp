@@ -104,7 +104,7 @@ private fun RemoteNotificationCard(notice: RemoteNotification) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(),
-        border = ContaCardDefaults.border(),
+        border = if (!notice.read) ContaCardDefaults.accentBorder(accent) else ContaCardDefaults.border(),
         shape = RoundedCornerShape(ContaRadius.lg),
         modifier = Modifier.fillMaxWidth()
     ) {

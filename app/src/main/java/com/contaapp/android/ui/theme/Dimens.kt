@@ -28,11 +28,15 @@ object ContaRadius {
 /** Criterio único de tarjeta: elevación 1 dp más un filo de 1 dp, para que se distingan también en tema oscuro, donde la sombra apenas se ve. */
 object ContaCardDefaults {
     private val elevation = 1.dp
-    private val borderWidth = 1.dp
+    private val borderWidth = 0.85.dp
 
     @Composable
     fun elevation(): CardElevation = CardDefaults.cardElevation(defaultElevation = elevation)
 
     @Composable
-    fun border(): BorderStroke = BorderStroke(borderWidth, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+    fun border(): BorderStroke = BorderStroke(borderWidth, MaterialTheme.colorScheme.outline.copy(alpha = 0.52f))
+
+    @Composable
+    fun accentBorder(color: androidx.compose.ui.graphics.Color): BorderStroke =
+        BorderStroke(1.dp, color.copy(alpha = 0.34f))
 }

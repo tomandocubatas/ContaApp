@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -488,10 +489,16 @@ fun WalletMovementRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(42.dp).background(accent.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.md)),
+                Modifier
+                    .size(44.dp)
+                    .background(
+                        Brush.linearGradient(listOf(accent.copy(alpha = 0.18f), accent.copy(alpha = 0.08f))),
+                        RoundedCornerShape(ContaRadius.md)
+                    )
+                    .border(0.8.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(ContaRadius.md)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(painterResource(categoryIcon(category, movement)), contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+                Icon(painterResource(categoryIcon(category, movement)), contentDescription = null, tint = accent, modifier = Modifier.size(21.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(movement.description, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -776,7 +783,8 @@ fun MovementsInsightCard(totals: List<MovementTotal>, hidden: Boolean) {
     val rows = totals.ifEmpty { listOf(MovementTotal("EUR", 0, 0.0, 0.0, 0.0)) }
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
+        elevation = ContaCardDefaults.elevation(),
+        border = ContaCardDefaults.accentBorder(MaterialTheme.colorScheme.primary),
         shape = RoundedCornerShape(ContaRadius.xl),
         modifier = Modifier.fillMaxWidth()
     ) {

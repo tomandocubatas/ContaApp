@@ -537,24 +537,48 @@ fun DetailLine(label: String, value: String) {
 
 @Composable
 fun ProgressBar(progress: Double, color: Color) {
+    val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = progress.coerceIn(0.0, 1.0).toFloat(),
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 420),
+        label = "progress-fill"
+    )
     Box(
         Modifier
             .fillMaxWidth()
-            .height(8.dp)
-            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.22f), RoundedCornerShape(ContaRadius.sm))
+            .height(9.dp)
+            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.24f), RoundedCornerShape(50))
     ) {
         Box(
             Modifier
-                .fillMaxWidth(progress.coerceIn(0.0, 1.0).toFloat())
-                .height(8.dp)
-                .background(color, RoundedCornerShape(ContaRadius.sm))
+                .fillMaxWidth(animatedProgress)
+                .height(9.dp)
+                .background(
+                    Brush.horizontalGradient(listOf(color, color.copy(alpha = 0.78f))),
+                    RoundedCornerShape(50)
+                )
         )
     }
 }
 
 @Composable
 fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    Row(
+        modifier = Modifier.padding(top = ContaSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(ContaSpacing.xs),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(6.dp)
+                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+        )
+        Text(
+            text,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 @DrawableRes
@@ -810,19 +834,38 @@ fun PremiumPeriodChip(text: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 fun FilterButton(text: String, selected: Boolean, onClick: () -> Unit) {
-    if (selected) {
-        Button(
-            onClick = onClick,
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(containerColor = ContaCoral),
-            contentPadding = PaddingValues(horizontal = ContaSpacing.md, vertical = ContaSpacing.sm)
-        ) { Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1) }
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            shape = RoundedCornerShape(50),
-            contentPadding = PaddingValues(horizontal = ContaSpacing.md, vertical = ContaSpacing.sm)
-        ) { Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val container by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        animationSpec = androidx.compose.animation.core.tween(180),
+        label = "filter-bg"
+    )
+    val content by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = androidx.compose.animation.core.tween(180),
+        label = "filter-fg"
+    )
+    val borderColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+        animationSpec = androidx.compose.animation.core.tween(180),
+        label = "filter-border"
+    )
+    OutlinedButton(
+        onClick = {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        shape = RoundedCornerShape(50),
+        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = container, contentColor = content),
+        contentPadding = PaddingValues(horizontal = ContaSpacing.md, vertical = ContaSpacing.sm)
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1
+        )
     }
 }
 
@@ -830,10 +873,12 @@ fun FilterButton(text: String, selected: Boolean, onClick: () -> Unit) {
 fun StatusChip(text: String, color: Color, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .background(color.copy(alpha = 0.12f), RoundedCornerShape(50))
-            .padding(horizontal = ContaSpacing.sm, vertical = ContaSpacing.xs)
+            .background(color.copy(alpha = 0.13f), RoundedCornerShape(50))
+            .border(0.8.dp, color.copy(alpha = 0.30f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Text(text, color = color, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(text, color = color, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -907,9 +952,27 @@ fun SectionHeader(title: String, detail: String? = null) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .height(16.dp)
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+            )
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        }
         if (!detail.isNullOrBlank()) {
-            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            Text(
+                detail,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(50))
+                    .padding(horizontal = ContaSpacing.sm, vertical = 2.dp)
+            )
         }
     }
 }
@@ -926,15 +989,21 @@ fun WithCappedFontScale(maxScale: Float = 1.3f, content: @Composable () -> Unit)
 
 @Composable
 fun WalletActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false) {
+    val accent = if (danger) ContaDanger else MaterialTheme.colorScheme.primary
     OutlinedButton(
         onClick = onClick,
         shape = RoundedCornerShape(50),
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = accent.copy(alpha = 0.08f),
+            contentColor = accent
+        ),
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = ContaSpacing.md, vertical = ContaSpacing.sm)
     ) {
         Text(
             text,
-            color = if (danger) ContaDanger else ContaCoral,
+            color = accent,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -967,15 +1036,21 @@ fun ExecutiveKpiCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(42.dp).background(color.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.md)),
+                Modifier
+                    .size(44.dp)
+                    .background(
+                        Brush.linearGradient(listOf(color.copy(alpha = 0.18f), color.copy(alpha = 0.08f))),
+                        RoundedCornerShape(ContaRadius.md)
+                    )
+                    .border(0.8.dp, color.copy(alpha = 0.28f), RoundedCornerShape(ContaRadius.md)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(painterResource(iconRes), contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+                Icon(painterResource(iconRes), contentDescription = null, tint = color, modifier = Modifier.size(21.dp))
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, color = onSurface.copy(alpha = 0.62f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 FitText(value, color = onSurface, fontWeight = FontWeight.Black)
-                Text(detail, color = color, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, color = color, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (sparkValues.isNotEmpty()) {
                 MiniSparkline(sparkValues, color, Modifier.size(width = 58.dp, height = 34.dp))
@@ -1377,17 +1452,19 @@ fun ErrorBanner(error: String?, onRetry: () -> Unit, modifier: Modifier = Modifi
     Row(
         modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.errorContainer)
-            .padding(horizontal = ContaSpacing.lg, vertical = ContaSpacing.sm)
+            .padding(horizontal = ContaSpacing.lg, vertical = ContaSpacing.xs)
+            .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(ContaRadius.lg))
+            .border(0.85.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f), RoundedCornerShape(ContaRadius.lg))
+            .padding(horizontal = ContaSpacing.md, vertical = ContaSpacing.sm)
             .semantics(mergeDescendants = true) { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("No se pudo actualizar", color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
-            Text(error, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(error, color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.9f), style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
-        TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
+        TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 44.dp)) {
             Text("Reintentar", color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.Bold)
         }
     }
@@ -1420,20 +1497,32 @@ fun EmptyHint(show: Boolean, text: String) {
 fun PremiumEmptyState(show: Boolean, title: String, detail: String, @DrawableRes iconRes: Int = R.drawable.ic_receipt) {
     if (show) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.70f)),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            border = ContaCardDefaults.border(),
             shape = RoundedCornerShape(ContaRadius.xl),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(Modifier.fillMaxWidth().padding(ContaSpacing.lg), horizontalArrangement = Arrangement.spacedBy(ContaSpacing.md), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(46.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(ContaRadius.lg)),
+                    Modifier
+                        .size(50.dp)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
+                                )
+                            ),
+                            RoundedCornerShape(ContaRadius.lg)
+                        )
+                        .border(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f), RoundedCornerShape(ContaRadius.lg)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(painterResource(iconRes), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(painterResource(iconRes), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
-                    Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black)
+                    Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                     Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -1495,18 +1584,33 @@ fun dayHeaderLabel(rawDate: String): String {
 /** Cabecera de grupo con fondo opaco para usarla como `stickyHeader`: etiqueta, número de elementos y total con signo. */
 @Composable
 fun DayHeader(label: String, count: Int, total: Double, hidden: Boolean, modifier: Modifier = Modifier, currency: String = "EUR") {
-    Row(
+    Column(
         modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(vertical = ContaSpacing.xs),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.96f))
     ) {
-        Column {
-            Text(label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-            Text("$count ${if (count == 1) "elemento" else "elementos"}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = ContaSpacing.sm, bottom = ContaSpacing.xs),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    label.replaceFirstChar { it.uppercase() },
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "$count ${if (count == 1) "movimiento" else "movimientos"}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+            StatusChip(signedMoney(total, hidden, currency), if (total >= 0.0) ContaIncome else ContaDanger)
         }
-        StatusChip(signedMoney(total, hidden, currency), if (total >= 0.0) ContaIncome else ContaDanger)
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
     }
 }

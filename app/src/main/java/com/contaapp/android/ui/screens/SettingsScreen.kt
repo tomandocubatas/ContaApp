@@ -56,7 +56,7 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize().padding(if (isTablet) 24.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
         ) {
-            item { SectionHeader(stringResource(R.string.settings_ajustes), "seguridad y datos") }
+            item { SectionHeader(stringResource(R.string.settings_ajustes), "v${com.contaapp.android.BuildConfig.VERSION_NAME} · seguridad y datos") }
             item {
                 SettingsHero(baseUrl = state.baseUrl)
             }
@@ -73,7 +73,7 @@ fun SettingsScreen(
             if (android.os.Build.VERSION.SDK_INT >= 31) {
                 item {
                     SettingsToggleRow(
-                        title = "Color dinamico",
+                        title = "Color dinámico",
                         detail = "Toma el acento del fondo de pantalla del sistema; los colores de ingreso y gasto no cambian",
                         checked = state.dynamicColor,
                         iconRes = R.drawable.ic_settings,
@@ -117,8 +117,8 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_datos_y_cache),
                     detail = "Refresca datos, exporta movimientos o limpia el snapshot offline",
                     primary = "Actualizar",
-                    secondary = if (state.isExportingMovements) "Exportando..." else if (state.movementQueryFilters == null) "Exportar todos CSV" else "Exportar ultima consulta CSV",
-                    danger = "Borrar cache",
+                    secondary = if (state.isExportingMovements) "Exportando..." else if (state.movementQueryFilters == null) "Exportar todos CSV" else "Exportar última consulta CSV",
+                    danger = "Borrar caché",
                     onPrimary = onRefresh,
                     onSecondary = onExportMovements,
                     onDanger = onClearCache
@@ -131,8 +131,8 @@ fun SettingsScreen(
             item {
                 SettingsActionCard(
                     title = stringResource(R.string.settings_sesion),
-                    detail = "Cerrar sesion borra credenciales locales y cache financiera",
-                    primary = "Cerrar sesion",
+                    detail = "Cerrar sesión borra credenciales locales y caché financiera",
+                    primary = "Cerrar sesión",
                     secondary = null,
                     danger = null,
                     onPrimary = onLogout

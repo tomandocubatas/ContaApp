@@ -20,39 +20,43 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 private val LightColors: ColorScheme = lightColorScheme(
-    primary = Color(0xFF0F766E),
+    primary = Color(0xFF0D7A6F),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD5F3EE),
-    onPrimaryContainer = Color(0xFF053B36),
-    secondary = Color(0xFF0D47A1),
-    secondaryContainer = Color(0xFFE8F1FF),
-    onSecondaryContainer = Color(0xFF062B60),
-    background = Color(0xFFF1F5F9),
-    onBackground = Color(0xFF111827),
+    primaryContainer = Color(0xFFD6F5EE),
+    onPrimaryContainer = Color(0xFF043832),
+    secondary = Color(0xFF1557B0),
+    secondaryContainer = Color(0xFFE7F0FF),
+    onSecondaryContainer = Color(0xFF082D63),
+    background = Color(0xFFF4F7FB),
+    onBackground = Color(0xFF0E1726),
     surface = Color.White,
-    onSurface = Color(0xFF111827),
-    surfaceVariant = Color(0xFFE8EEF7),
-    onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFFCBD5E1),
-    error = Color(0xFFB91C1C)
+    onSurface = Color(0xFF0E1726),
+    surfaceVariant = Color(0xFFEBF1F8),
+    onSurfaceVariant = Color(0xFF4B5C73),
+    outline = Color(0xFFD0DCEB),
+    error = Color(0xFFC62828),
+    errorContainer = Color(0xFFFFECEE),
+    onErrorContainer = Color(0xFF8C1D18)
 )
 
 private val DarkColors: ColorScheme = darkColorScheme(
-    primary = Color(0xFF21D7A4),
-    onPrimary = Color(0xFF04130F),
-    primaryContainer = Color(0xFF073F39),
+    primary = Color(0xFF1FD6A8),
+    onPrimary = Color(0xFF031712),
+    primaryContainer = Color(0xFF083B35),
     onPrimaryContainer = Color(0xFFCFFAF0),
-    secondary = Color(0xFF72B7FF),
-    secondaryContainer = Color(0xFF102B48),
-    onSecondaryContainer = Color(0xFFD8ECFF),
-    background = Color(0xFF050B16),
-    onBackground = Color(0xFFEAF2FF),
-    surface = Color(0xFF0A1524),
-    onSurface = Color(0xFFEAF2FF),
-    surfaceVariant = Color(0xFF101E31),
-    onSurfaceVariant = Color(0xFFB3C0D2),
-    outline = Color(0xFF263B55),
-    error = Color(0xFFFF7B7B)
+    secondary = Color(0xFF74B9FF),
+    secondaryContainer = Color(0xFF102A47),
+    onSecondaryContainer = Color(0xFFDCEEFF),
+    background = Color(0xFF060D1A),
+    onBackground = Color(0xFFEEF4FF),
+    surface = Color(0xFF0C1829),
+    onSurface = Color(0xFFEEF4FF),
+    surfaceVariant = Color(0xFF13233A),
+    onSurfaceVariant = Color(0xFF9DB0C9),
+    outline = Color(0xFF243854),
+    error = Color(0xFFFF6B6B),
+    errorContainer = Color(0xFF3A151B),
+    onErrorContainer = Color(0xFFFFD8DC)
 )
 
 /** Cifras de ancho fijo: los importes de una lista quedan alineados dígito a dígito. */

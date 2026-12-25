@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,8 +110,9 @@ fun LoginScreen(
         ) {
             AuthBrandMark()
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)),
-                elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)),
+                elevation = ContaCardDefaults.elevation(),
+                border = ContaCardDefaults.accentBorder(MaterialTheme.colorScheme.primary),
                 shape = RoundedCornerShape(ContaRadius.xxl),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -284,11 +286,15 @@ fun AuthBrandMark() {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
         Box(
             modifier = Modifier
-                .size(82.dp)
-                .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(ContaRadius.xxl)),
+                .size(88.dp)
+                .background(
+                    Brush.radialGradient(listOf(Color(0xFF1FD6A8).copy(alpha = 0.24f), Color.White.copy(alpha = 0.06f))),
+                    RoundedCornerShape(ContaRadius.xxl)
+                )
+                .border(1.dp, Color(0xFF1FD6A8).copy(alpha = 0.36f), RoundedCornerShape(ContaRadius.xxl)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(painterResource(R.drawable.ic_brand_mark), contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(68.dp))
+            Icon(painterResource(R.drawable.ic_brand_mark), contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(66.dp))
         }
         Text(stringResource(R.string.auths_contaapp_executive), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
         Text(stringResource(R.string.auths_informacion_clara_acceso_protegido), color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.bodySmall)
@@ -406,17 +412,21 @@ fun LockedScreen(
         ) {
             AuthBrandMark()
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)),
-                elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)),
+                elevation = ContaCardDefaults.elevation(),
+                border = ContaCardDefaults.accentBorder(MaterialTheme.colorScheme.primary),
                 shape = RoundedCornerShape(ContaRadius.xxl),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(ContaSpacing.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ContaSpacing.lg)) {
                     Box(
-                        Modifier.size(76.dp).background(Color(0xFF00DDB4).copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.xxl)),
+                        Modifier
+                            .size(82.dp)
+                            .background(Color(0xFF1FD6A8).copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.xxl))
+                            .border(1.dp, Color(0xFF1FD6A8).copy(alpha = 0.32f), RoundedCornerShape(ContaRadius.xxl)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(painterResource(R.drawable.ic_fingerprint), contentDescription = null, tint = Color(0xFF00A884), modifier = Modifier.size(44.dp))
+                        Icon(painterResource(R.drawable.ic_fingerprint), contentDescription = null, tint = Color(0xFF1FD6A8), modifier = Modifier.size(44.dp))
                     }
                     Text(stringResource(R.string.auths_datos_protegidos), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
                     Text(stringResource(R.string.auths_confirma_tu_identidad_para_abrir_el), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)

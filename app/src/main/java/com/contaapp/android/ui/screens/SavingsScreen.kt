@@ -104,7 +104,7 @@ private fun EmergencyFundCard(emergency: EmergencyFundSummary, hidden: Boolean) 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(),
-        border = ContaCardDefaults.border(),
+        border = ContaCardDefaults.accentBorder(accent),
         shape = RoundedCornerShape(ContaRadius.xl),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -151,7 +151,7 @@ private fun SavingsGoalCard(goal: SavingsGoalItem, hidden: Boolean) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(),
-        border = ContaCardDefaults.border(),
+        border = ContaCardDefaults.accentBorder(accent),
         shape = RoundedCornerShape(ContaRadius.xl),
         modifier = Modifier.fillMaxWidth()
     ) {

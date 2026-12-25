@@ -12,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -181,7 +182,16 @@ fun MainScaffold(
         }
 
         Scaffold(
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = {
+                SnackbarHost(snackbarHostState) { data ->
+                    androidx.compose.material3.Snackbar(
+                        snackbarData = data,
+                        shape = RoundedCornerShape(ContaRadius.lg),
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            },
             topBar = {
                 AppTopBar(
                     selectedTab = selectedTab,
@@ -357,14 +367,27 @@ fun AppTopBar(
             }
         },
         actions = {
+            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+            val notificationsActive = selectedTab == Tab.Notifications
             Box(
                 modifier = Modifier
                     .padding(end = ContaSpacing.xs)
-                    .size(36.dp)
-                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(ContaRadius.md)),
+                    .size(38.dp)
+                    .background(
+                        if (notificationsActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
+                        RoundedCornerShape(ContaRadius.md)
+                    )
+                    .border(
+                        0.8.dp,
+                        if (notificationsActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                        RoundedCornerShape(ContaRadius.md)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                IconButton(onClick = onOpenNotifications) {
+                IconButton(onClick = {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onOpenNotifications()
+                }) {
                     BadgedBox(
                         badge = {
                             if (unreadNotificationsCount > 0) {
@@ -377,7 +400,7 @@ fun AppTopBar(
                         Icon(
                             Icons.Outlined.Notifications,
                             contentDescription = "Bandeja de avisos",
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            tint = if (notificationsActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(19.dp)
                         )
                     }
@@ -386,6 +409,8 @@ fun AppTopBar(
             HeaderIconButton(
                 iconRes = if (privacyMode) R.drawable.ic_visibility else R.drawable.ic_visibility_off,
                 contentDescription = if (privacyMode) "Mostrar importes" else "Ocultar importes",
+                tint = if (privacyMode) ContaAmber else MaterialTheme.colorScheme.onSurface,
+                highlighted = privacyMode,
                 onClick = onTogglePrivacy
             )
             HeaderIconButton(iconRes = R.drawable.ic_refresh, contentDescription = stringResource(R.string.navigation_actualizar), onClick = onRefresh)
@@ -396,16 +421,34 @@ fun AppTopBar(
 }
 
 @Composable
-fun HeaderIconButton(@DrawableRes iconRes: Int, contentDescription: String, onClick: () -> Unit) {
+fun HeaderIconButton(
+    @DrawableRes iconRes: Int,
+    contentDescription: String,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+    highlighted: Boolean = false,
+    onClick: () -> Unit
+) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Box(
         modifier = Modifier
             .padding(end = ContaSpacing.xs)
-            .size(36.dp)
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(ContaRadius.md)),
+            .size(38.dp)
+            .background(
+                if (highlighted) tint.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
+                RoundedCornerShape(ContaRadius.md)
+            )
+            .border(
+                0.8.dp,
+                if (highlighted) tint.copy(alpha = 0.42f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                RoundedCornerShape(ContaRadius.md)
+            ),
         contentAlignment = Alignment.Center
     ) {
-        IconButton(onClick = onClick) {
-            Icon(painterResource(iconRes), contentDescription = contentDescription, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(19.dp))
+        IconButton(onClick = {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+            onClick()
+        }) {
+            Icon(painterResource(iconRes), contentDescription = contentDescription, tint = tint, modifier = Modifier.size(19.dp))
         }
     }
 }
@@ -449,9 +492,9 @@ fun ContaNavigationRail(selectedTab: Tab, onSelected: (Tab) -> Unit) {
                 icon = { Icon(painterResource(tab.iconRes), contentDescription = null) },
                 label = { Text(tab.label, maxLines = 1) },
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = ContaCoral,
-                    selectedTextColor = ContaCoral,
-                    indicatorColor = ContaCoral.copy(alpha = 0.16f)
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                 )
             )
         }
@@ -462,6 +505,7 @@ fun ContaNavigationRail(selectedTab: Tab, onSelected: (Tab) -> Unit) {
 @Composable
 fun ContaBottomBar(selectedTab: Tab, onSelected: (Tab) -> Unit) {
     val visibleTabs = bottomTabs()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     WithCappedFontScale {
     Column {
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
@@ -470,7 +514,10 @@ fun ContaBottomBar(selectedTab: Tab, onSelected: (Tab) -> Unit) {
                 val selected = selectedTab == tab || (tab == Tab.More && selectedTab !in visibleTabs)
                 NavigationBarItem(
                     selected = selected,
-                    onClick = { onSelected(tab) },
+                    onClick = {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        onSelected(tab)
+                    },
                     icon = { Icon(painterResource(tab.iconRes), contentDescription = null, modifier = Modifier.size(22.dp)) },
                     label = { Text(tab.shortLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     alwaysShowLabel = true,
