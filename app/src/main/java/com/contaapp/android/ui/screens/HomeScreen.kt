@@ -407,22 +407,26 @@ fun HomePeriodCombo(period: QuickRange, onPeriod: (QuickRange) -> Unit) {
 fun HomeHeroDashboard(dashboard: DashboardSummary, hidden: Boolean) {
     val netColor = if (dashboard.net >= 0.0) ContaIncome else ContaDanger
     val colors = MaterialTheme.colorScheme
-    val heroBrush = Brush.horizontalGradient(listOf(colors.primaryContainer, colors.secondaryContainer))
+    val heroBrush = Brush.linearGradient(
+        colors = listOf(
+            colors.primaryContainer,
+            colors.secondaryContainer,
+            colors.surface
+        )
+    )
     val heroText = colors.onSurface
     val heroMuted = colors.onSurfaceVariant
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        shape = RoundedCornerShape(ContaRadius.xl),
-        border = ContaCardDefaults.border(),
+        shape = RoundedCornerShape(ContaRadius.xxl),
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.primary.copy(alpha = 0.28f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             Modifier
-                .background(
-                    heroBrush,
-                    RoundedCornerShape(ContaRadius.xl)
-                )
-                .padding(ContaSpacing.lg),
+                .background(heroBrush, RoundedCornerShape(ContaRadius.xxl))
+                .padding(ContaSpacing.xl),
             verticalArrangement = Arrangement.spacedBy(ContaSpacing.lg)
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
@@ -431,10 +435,10 @@ fun HomeHeroDashboard(dashboard: DashboardSummary, hidden: Boolean) {
                     Text(money(dashboard.totalBalance, hidden), color = heroText, style = MaterialTheme.typography.amountHero, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(stringResource(R.string.home_resumen_ejecutivo_del_periodo_actual), color = heroMuted, style = MaterialTheme.typography.bodySmall)
                 }
-                StatusChip(if (dashboard.net >= 0.0) "positivo" else "atencion", if (dashboard.net >= 0.0) ContaIncome else ContaWarning)
+                StatusChip(if (dashboard.net >= 0.0) "Positivo" else "Atención", if (dashboard.net >= 0.0) ContaIncome else ContaWarning)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                LightHeroMiniMetric(stringResource(R.string.home_neto), money(dashboard.net, hidden), netColor, Modifier.weight(1f))
+                LightHeroMiniMetric(stringResource(R.string.home_neto), signedMoney(dashboard.net, hidden), netColor, Modifier.weight(1f))
                 LightHeroMiniMetric(stringResource(R.string.home_revisado), percent(dashboard.reviewedPct), ExecutiveBlue, Modifier.weight(1f))
                 LightHeroMiniMetric(stringResource(R.string.home_categ), percent(dashboard.categorizedPct), ContaWarning, Modifier.weight(1f))
             }

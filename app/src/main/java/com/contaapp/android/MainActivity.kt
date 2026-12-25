@@ -147,6 +147,8 @@ class MainActivity : ComponentActivity() {
                     onRentalsFiltersChanged = viewModel::loadRentals,
                     onLoadBudgets = viewModel::loadBudgets,
                     onLoadSavings = viewModel::loadSavings,
+                    onLoadNotifications = viewModel::loadNotifications,
+                    onLoadInsights = viewModel::loadInsights,
                     onCalendarMonthChanged = viewModel::loadCalendar,
                     onLoadRentalPropertyMonths = viewModel::loadRentalPropertyMonths,
                     onMovementFiltersChanged = viewModel::loadMovements,

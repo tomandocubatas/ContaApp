@@ -76,6 +76,8 @@ fun MoreScreen(
             item { EmptyHint(searchResults.isEmpty(), "No hay coincidencias en la caché actual.") }
         }
         item { SectionTitle(stringResource(R.string.more_analisis_y_operaciones)) }
+        item { MoreRow(Tab.Notifications, "Bandeja de avisos del servidor (${state.unreadNotificationsCount} sin leer)", onOpen) }
+        item { MoreRow(Tab.Insights, "Patrimonio multimoneda, salud financiera y suscripciones", onOpen) }
         item { MoreRow(Tab.Budgets, "Límites, sobres y seguimiento de gasto por categoría", onOpen) }
         item { MoreRow(Tab.Savings, "Fondo de emergencia, objetivos y gastos anuales apartados", onOpen) }
         item { MoreRow(Tab.Charts, "Gráficas por resumen, categorías, deuda y alquileres", onOpen) }

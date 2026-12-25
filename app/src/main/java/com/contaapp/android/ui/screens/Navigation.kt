@@ -29,8 +29,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -93,6 +99,8 @@ enum class Tab(val label: String, val shortLabel: String, @DrawableRes val iconR
     Charts("Gráficas", "Gráfs", R.drawable.ic_chart),
     Budgets("Presupuestos", "Presup.", R.drawable.ic_receipt),
     Savings("Ahorro", "Ahorro", R.drawable.ic_shield),
+    Insights("Análisis", "Análisis", R.drawable.ic_chart),
+    Notifications("Avisos", "Avisos", R.drawable.ic_shield),
     Debt("Deuda", "Deuda", R.drawable.ic_credit_card),
     Insurance("Seguros", "Seguro", R.drawable.ic_shield),
     Rentals("Alquileres", "Alquiler", R.drawable.ic_home),
@@ -113,6 +121,8 @@ fun MainScaffold(
     onRentalsFiltersChanged: (MovementFilters) -> Unit = onChartFiltersChanged,
     onLoadBudgets: (Boolean) -> Unit = {},
     onLoadSavings: (Boolean) -> Unit = {},
+    onLoadNotifications: (Boolean) -> Unit = {},
+    onLoadInsights: (Boolean) -> Unit = {},
     onCalendarMonthChanged: (Int, Int) -> Unit,
     onLoadRentalPropertyMonths: suspend (String, Int) -> List<RentalMonth>,
     onMovementFiltersChanged: (MovementFilters) -> Unit,
@@ -178,6 +188,8 @@ fun MainScaffold(
                     userName = state.userName,
                     lastUpdatedLabel = state.lastUpdatedLabel,
                     privacyMode = state.privacyMode,
+                    unreadNotificationsCount = state.unreadNotificationsCount,
+                    onOpenNotifications = { selectedTab = Tab.Notifications },
                     onTogglePrivacy = onTogglePrivacy,
                     onRefresh = onRefresh,
                     onLogout = onLogout
@@ -205,7 +217,7 @@ fun MainScaffold(
                         .weight(1f)
                 ) {
                     ErrorBanner(state.error, onRetry = onRefresh)
-                    val isSyncingAny = state.isLoading || state.isMovementsLoading || state.isCalendarLoading || state.isChartsLoading || state.isRentalsLoading || state.isBudgetsLoading || state.isSavingsLoading
+                    val isSyncingAny = state.isLoading || state.isMovementsLoading || state.isCalendarLoading || state.isChartsLoading || state.isRentalsLoading || state.isBudgetsLoading || state.isSavingsLoading || state.isNotificationsLoading || state.isInsightsLoading
                     val syncPhase = rememberSyncPhase(isSyncingAny)
                     Box(Modifier.fillMaxWidth().weight(1f)) {
                     PullToRefreshBox(
@@ -215,7 +227,8 @@ fun MainScaffold(
                         indicator = {}
                     ) {
                         AdaptiveScreenFrame(isTablet = isTablet) {
-                            when (selectedTab) {
+                            Crossfade(targetState = selectedTab, label = "tab-transition") { currentTab ->
+                            when (currentTab) {
                                 Tab.Home -> HomeScreen(state, onHomeFiltersChanged, onNavigate = { selectedTab = it }, isSyncing = syncPhase == SyncPhase.Syncing)
                                 Tab.Agenda -> AgendaScreen(
                                     state = state,
@@ -243,6 +256,14 @@ fun MainScaffold(
                                 Tab.Savings -> SavingsScreen(
                                     state = state,
                                     onLoadSavings = onLoadSavings
+                                )
+                                Tab.Insights -> InsightsScreen(
+                                    state = state,
+                                    onLoadInsights = onLoadInsights
+                                )
+                                Tab.Notifications -> NotificationsScreen(
+                                    state = state,
+                                    onLoadNotifications = onLoadNotifications
                                 )
                                 Tab.Debt -> DebtScreen(
                                     state = state,
@@ -284,6 +305,7 @@ fun MainScaffold(
                                     }
                                 )
                             }
+                            }
                         }
                     }
                     SyncCapsule(syncPhase, Modifier.align(Alignment.TopCenter))
@@ -300,6 +322,8 @@ fun AppTopBar(
     userName: String,
     lastUpdatedLabel: String?,
     privacyMode: Boolean,
+    unreadNotificationsCount: Int = 0,
+    onOpenNotifications: () -> Unit = {},
     onTogglePrivacy: () -> Unit,
     onRefresh: () -> Unit,
     onLogout: () -> Unit
@@ -333,6 +357,32 @@ fun AppTopBar(
             }
         },
         actions = {
+            Box(
+                modifier = Modifier
+                    .padding(end = ContaSpacing.xs)
+                    .size(36.dp)
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(ContaRadius.md)),
+                contentAlignment = Alignment.Center
+            ) {
+                IconButton(onClick = onOpenNotifications) {
+                    BadgedBox(
+                        badge = {
+                            if (unreadNotificationsCount > 0) {
+                                Badge(containerColor = ContaCoral, contentColor = Color.White) {
+                                    Text(if (unreadNotificationsCount > 9) "9+" else "$unreadNotificationsCount")
+                                }
+                            }
+                        }
+                    ) {
+                        Icon(
+                            Icons.Outlined.Notifications,
+                            contentDescription = "Bandeja de avisos",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+            }
             HeaderIconButton(
                 iconRes = if (privacyMode) R.drawable.ic_visibility else R.drawable.ic_visibility_off,
                 contentDescription = if (privacyMode) "Mostrar importes" else "Ocultar importes",
@@ -413,23 +463,26 @@ fun ContaNavigationRail(selectedTab: Tab, onSelected: (Tab) -> Unit) {
 fun ContaBottomBar(selectedTab: Tab, onSelected: (Tab) -> Unit) {
     val visibleTabs = bottomTabs()
     WithCappedFontScale {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
-        visibleTabs.forEach { tab ->
-            val selected = selectedTab == tab || (tab == Tab.More && selectedTab !in visibleTabs)
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onSelected(tab) },
-                icon = { Icon(painterResource(tab.iconRes), contentDescription = null, modifier = Modifier.size(22.dp)) },
-                label = { Text(tab.shortLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                alwaysShowLabel = true,
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = ContaCoral,
-                    selectedTextColor = ContaCoral,
-                    indicatorColor = ContaCoral.copy(alpha = 0.16f),
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+            visibleTabs.forEach { tab ->
+                val selected = selectedTab == tab || (tab == Tab.More && selectedTab !in visibleTabs)
+                NavigationBarItem(
+                    selected = selected,
+                    onClick = { onSelected(tab) },
+                    icon = { Icon(painterResource(tab.iconRes), contentDescription = null, modifier = Modifier.size(22.dp)) },
+                    label = { Text(tab.shortLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    alwaysShowLabel = true,
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 )
-            )
+            }
         }
     }
     }

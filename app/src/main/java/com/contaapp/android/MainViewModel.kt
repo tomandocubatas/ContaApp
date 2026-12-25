@@ -26,12 +26,14 @@ import com.contaapp.android.domain.ChartsSnapshot
 import com.contaapp.android.domain.DashboardSummary
 import com.contaapp.android.domain.DebtDetail
 import com.contaapp.android.domain.DebtSummary
+import com.contaapp.android.domain.InsightsOverview
 import com.contaapp.android.domain.InsuranceSummary
 import com.contaapp.android.domain.InsurancePolicy
 import com.contaapp.android.domain.InsuranceCoverage
 import com.contaapp.android.domain.InsuranceRenewal
 import com.contaapp.android.domain.Movement
 import com.contaapp.android.domain.MovementResult
+import com.contaapp.android.domain.RemoteNotification
 import com.contaapp.android.domain.RentalProperty
 import com.contaapp.android.domain.RentalMonth
 import com.contaapp.android.domain.RentalSummary
@@ -78,6 +80,8 @@ data class ContaUiState(
     val isRentalsLoading: Boolean = false,
     val isBudgetsLoading: Boolean = false,
     val isSavingsLoading: Boolean = false,
+    val isNotificationsLoading: Boolean = false,
+    val isInsightsLoading: Boolean = false,
     val movementResult: MovementResult? = null,
     val movementQueryFilters: MovementFilters? = null,
     val movementLoadedCount: Int = 0,
@@ -122,6 +126,10 @@ data class ContaUiState(
     val budgets: List<BudgetItem> = emptyList(),
     val budgetsLoaded: Boolean = false,
     val savings: SavingsOverview = SavingsOverview(),
+    val notifications: List<RemoteNotification> = emptyList(),
+    val notificationsLoaded: Boolean = false,
+    val unreadNotificationsCount: Int = 0,
+    val insights: InsightsOverview = InsightsOverview(),
     val cacheStatus: List<CacheStatusUi> = emptyList()
 )
 
@@ -218,6 +226,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var rentalsJob: Job? = null
     private var budgetsJob: Job? = null
     private var savingsJob: Job? = null
+    private var notificationsJob: Job? = null
+    private var insightsJob: Job? = null
     private var movementsJob: Job? = null
     private var exportJob: Job? = null
     private val homeGeneration = AtomicLong()
@@ -225,6 +235,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val rentalsGeneration = AtomicLong()
     private val budgetsGeneration = AtomicLong()
     private val savingsGeneration = AtomicLong()
+    private val notificationsGeneration = AtomicLong()
+    private val insightsGeneration = AtomicLong()
     private val movementGeneration = AtomicLong()
     private val sessionGeneration = AtomicLong()
     private var backgroundedAtMillis: Long? = null
@@ -379,6 +391,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         rentalsJob?.cancel()
         budgetsJob?.cancel()
         savingsJob?.cancel()
+        notificationsJob?.cancel()
+        insightsJob?.cancel()
         movementsJob?.cancel()
         exportJob?.cancel()
         homeGeneration.incrementAndGet()
@@ -386,6 +400,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         rentalsGeneration.incrementAndGet()
         budgetsGeneration.incrementAndGet()
         savingsGeneration.incrementAndGet()
+        notificationsGeneration.incrementAndGet()
+        insightsGeneration.incrementAndGet()
         movementGeneration.incrementAndGet()
         sessionRefresher.clear()
         sessionStore.clear()
@@ -499,6 +515,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 budgets = emptyList(),
                 budgetsLoaded = false,
                 savings = SavingsOverview(),
+                notifications = emptyList(),
+                notificationsLoaded = false,
+                unreadNotificationsCount = 0,
+                insights = InsightsOverview(),
                 lastUpdatedLabel = null,
                 snackbarMessage = str(R.string.vm_cache_cleared)
             )
@@ -803,6 +823,77 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun loadNotifications(force: Boolean = false) {
+        if (!force && _uiState.value.notificationsLoaded) return
+        val session = sessionStore.get() ?: return expireSession()
+        notificationsJob?.cancel()
+        val generation = notificationsGeneration.incrementAndGet()
+        val sessionEpoch = sessionGeneration.get()
+        notificationsJob = viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isNotificationsLoading = true, error = null) }
+            runCatching { withSession(session) { token -> repository.notifications(token) } }
+                .onSuccess { list ->
+                    coroutineContext.ensureActive()
+                    if (notificationsGeneration.get() != generation || sessionGeneration.get() != sessionEpoch) return@onSuccess
+                    val unread = list.count { !it.read && it.snoozedUntil == null }
+                    _uiState.update {
+                        it.copy(
+                            isNotificationsLoading = false,
+                            notifications = list,
+                            notificationsLoaded = true,
+                            unreadNotificationsCount = unread,
+                            lastUpdatedLabel = freshDataLabel()
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    if (error is CancellationException || notificationsGeneration.get() != generation || sessionGeneration.get() != sessionEpoch) return@onFailure
+                    if (error is SessionExpiredException) return@onFailure expireSession()
+                    _uiState.update { it.copy(isNotificationsLoading = false, error = error.message ?: str(R.string.vm_load_failed)) }
+                }
+        }
+    }
+
+    fun loadInsights(force: Boolean = false) {
+        if (!force && _uiState.value.insights.loaded) return
+        val session = sessionStore.get() ?: return expireSession()
+        insightsJob?.cancel()
+        val generation = insightsGeneration.incrementAndGet()
+        val sessionEpoch = sessionGeneration.get()
+        insightsJob = viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isInsightsLoading = true, error = null) }
+            runCatching {
+                withSessionSuspend(session) { token ->
+                    coroutineScope {
+                        val wealthDeferred = async(Dispatchers.IO) { runCatching { repository.fxWealth(token) }.getOrNull() }
+                        val healthDeferred = async(Dispatchers.IO) { runCatching { repository.financialHealth(token) }.getOrNull() }
+                        val watchDeferred = async(Dispatchers.IO) { runCatching { repository.insightsWatch(token) }.getOrNull() }
+                        val watch = watchDeferred.await() ?: InsightsOverview(loaded = true)
+                        watch.copy(
+                            wealth = wealthDeferred.await(),
+                            health = healthDeferred.await(),
+                            loaded = true
+                        )
+                    }
+                }
+            }.onSuccess { overview ->
+                coroutineContext.ensureActive()
+                if (insightsGeneration.get() != generation || sessionGeneration.get() != sessionEpoch) return@onSuccess
+                _uiState.update {
+                    it.copy(
+                        isInsightsLoading = false,
+                        insights = overview,
+                        lastUpdatedLabel = freshDataLabel()
+                    )
+                }
+            }.onFailure { error ->
+                if (error is CancellationException || insightsGeneration.get() != generation || sessionGeneration.get() != sessionEpoch) return@onFailure
+                if (error is SessionExpiredException) return@onFailure expireSession()
+                _uiState.update { it.copy(isInsightsLoading = false, error = error.message ?: str(R.string.vm_load_failed)) }
+            }
+        }
+    }
+
     fun loadCalendar(year: Int, month: Int) {
         val session = sessionStore.get() ?: return expireSession()
         viewModelScope.launch(Dispatchers.IO) {
@@ -927,6 +1018,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 repository.calendarMonth(token, today.year, today.monthValue)
             }
         }
+        val unreadDeferred = async(Dispatchers.IO) {
+            runCatching { repository.unreadNotificationsCount(token) }.getOrNull()
+        }
 
         val dashboardResponse = dashboardDeferred.await()
         val chartsDeferred = async(Dispatchers.IO) {
@@ -950,6 +1044,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             rentalMonths = rentalMonthsDeferred.await(),
             charts = chartsDeferred.await(),
             calendarMonth = calendarDeferred.await(),
+            unreadNotificationsCount = unreadDeferred.await(),
             failedSections = failed.toList()
         )
     }
@@ -1012,6 +1107,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 rentalMonths = payload.rentalMonths,
                 charts = payload.charts,
                 calendarMonth = payload.calendarMonth,
+                unreadNotificationsCount = payload.unreadNotificationsCount ?: it.unreadNotificationsCount,
                 lastUpdatedLabel = label,
                 cacheStatus = buildCacheStatus()
             )
@@ -1143,6 +1239,7 @@ private data class HomePayload(
     val rentalMonths: List<RentalMonth>,
     val charts: ChartsSnapshot,
     val calendarMonth: CalendarMonth?,
+    val unreadNotificationsCount: Int? = null,
     val failedSections: List<String> = emptyList()
 )
 

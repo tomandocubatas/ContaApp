@@ -288,3 +288,72 @@ data class SavingsOverview(
     val annual: AnnualExpensesSummary = AnnualExpensesSummary(),
     val loaded: Boolean = false
 )
+
+data class RemoteNotification(
+    val id: String,
+    val type: String,
+    val priority: String,
+    val title: String,
+    val message: String,
+    val read: Boolean,
+    val times: Int,
+    val createdAt: String,
+    val snoozedUntil: String?
+)
+
+data class FxWealthPart(
+    val currency: String,
+    val accountsTotal: Double,
+    val count: Int,
+    val converted: Double?,
+    val rate: Double?,
+    val date: String?
+)
+
+data class FxWealthSummary(
+    val base: String,
+    val total: Double?,
+    val properties: Double?,
+    val debts: Double?,
+    val parts: List<FxWealthPart> = emptyList()
+)
+
+data class HealthFactorSummary(
+    val name: String,
+    val score: Double?,
+    val detail: String?
+)
+
+data class FinancialHealthSummary(
+    val score: Double?,
+    val level: String,
+    val factors: List<HealthFactorSummary> = emptyList(),
+    val recommendations: List<String> = emptyList()
+)
+
+data class InsightSubscription(
+    val name: String,
+    val amount: Double,
+    val monthly: Double,
+    val frequency: String,
+    val nextDate: String?,
+    val cancelled: Boolean = false
+)
+
+data class InsightSignal(
+    val id: String,
+    val title: String,
+    val detail: String,
+    val severity: String
+)
+
+data class InsightsOverview(
+    val currency: String = "EUR",
+    val health: FinancialHealthSummary? = null,
+    val wealth: FxWealthSummary? = null,
+    val subscriptions: List<InsightSubscription> = emptyList(),
+    val subscriptionsMonthly: Double = 0.0,
+    val subscriptionsYearly: Double = 0.0,
+    val signals: List<InsightSignal> = emptyList(),
+    val loaded: Boolean = false
+)

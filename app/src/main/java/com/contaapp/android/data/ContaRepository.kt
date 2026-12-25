@@ -19,10 +19,18 @@ import com.contaapp.android.domain.DashboardSummary
 import com.contaapp.android.domain.DebtDetail
 import com.contaapp.android.domain.DebtSummary
 import com.contaapp.android.domain.EmergencyFundSummary
+import com.contaapp.android.domain.FinancialHealthSummary
 import com.contaapp.android.domain.FinancialSeriesPoint
+import com.contaapp.android.domain.FxWealthPart
+import com.contaapp.android.domain.FxWealthSummary
+import com.contaapp.android.domain.HealthFactorSummary
+import com.contaapp.android.domain.InsightSignal
+import com.contaapp.android.domain.InsightSubscription
+import com.contaapp.android.domain.InsightsOverview
 import com.contaapp.android.domain.InsuranceCoverage
 import com.contaapp.android.domain.InsurancePolicy
 import com.contaapp.android.domain.Movement
+import com.contaapp.android.domain.RemoteNotification
 import com.contaapp.android.domain.RentalProperty
 import com.contaapp.android.domain.RentalMonth
 import com.contaapp.android.domain.RentalCategoryMonth
@@ -574,9 +582,125 @@ class ContaRepository(
         )
     }
 
+    fun notifications(token: String): List<RemoteNotification> {
+        return flexibleArray("notifications", token).mapObjects { item ->
+            RemoteNotification(
+                id = item.optString("id", item.optString("_id")),
+                type = item.optString("type", item.optString("kind", "info")),
+                priority = item.optString("priority", "medium"),
+                title = item.optString("title", "Aviso"),
+                message = item.optString("message"),
+                read = item.optBoolean("read", false),
+                times = item.optInt("times", 1),
+                createdAt = item.optString("createdAt"),
+                snoozedUntil = item.optString("snoozedUntil").takeIf { it.isNotBlank() && it != "null" }
+            )
+        }.sortedWith(
+            compareBy<RemoteNotification> { if (!it.read && it.snoozedUntil == null) 0 else 1 }
+                .thenBy { when (it.priority.lowercase()) { "high" -> 0; "medium" -> 1; else -> 2 } }
+                .thenByDescending { it.createdAt }
+        )
+    }
+
+    fun unreadNotificationsCount(token: String): Int {
+        val response = api.get("notifications/unread-count", token)
+        return response.optInt("count", 0)
+    }
+
+    fun fxWealth(token: String): FxWealthSummary {
+        val response = api.get("fx/wealth", token)
+        val parts = response.optJSONArray("parts")?.mapObjects { part ->
+            FxWealthPart(
+                currency = part.optString("currency", AppConfig.DEFAULT_CURRENCY),
+                accountsTotal = part.optDouble("accounts", 0.0),
+                count = part.optInt("count", 0),
+                converted = part.takeIf { it.has("converted") && !it.isNull("converted") }?.optDouble("converted"),
+                rate = part.takeIf { it.has("rate") && !it.isNull("rate") }?.optDouble("rate"),
+                date = part.optString("date").takeIf { it.isNotBlank() && it != "null" }
+            )
+        }.orEmpty()
+        return FxWealthSummary(
+            base = response.optString("base", AppConfig.DEFAULT_CURRENCY),
+            total = response.takeIf { it.has("total") && !it.isNull("total") }?.optDouble("total"),
+            properties = response.takeIf { it.has("properties") && !it.isNull("properties") }?.optDouble("properties"),
+            debts = response.takeIf { it.has("debts") && !it.isNull("debts") }?.optDouble("debts"),
+            parts = parts
+        )
+    }
+
+    fun financialHealth(token: String): FinancialHealthSummary {
+        val response = api.get("insights/health-score", token)
+        val factorsObj = response.optJSONObject("factors")
+        val factors = buildList {
+            listOf(
+                "budgetCompliance" to "Presupuestos",
+                "savingsTrend" to "Tendencia de ahorro",
+                "movementReview" to "Revisión de movimientos"
+            ).forEach { (key, label) ->
+                factorsObj?.optJSONObject(key)?.let { f ->
+                    add(
+                        HealthFactorSummary(
+                            name = label,
+                            score = f.takeIf { it.has("score") && !it.isNull("score") }?.optDouble("score"),
+                            detail = f.optString("label", f.optString("detail", f.optString("status")))
+                                .takeIf { it.isNotBlank() && it != "null" }
+                        )
+                    )
+                }
+            }
+        }
+        val recsArray = response.optJSONArray("recommendations")
+        val recommendations = buildList {
+            if (recsArray != null) {
+                for (i in 0 until recsArray.length()) {
+                    recsArray.optString(i).takeIf { it.isNotBlank() }?.let(::add)
+                }
+            }
+        }
+        return FinancialHealthSummary(
+            score = response.takeIf { it.has("score") && !it.isNull("score") }?.optDouble("score"),
+            level = response.optString("level", "unknown"),
+            factors = factors,
+            recommendations = recommendations
+        )
+    }
+
+    fun insightsWatch(token: String): InsightsOverview {
+        val response = api.get("insights/watch", token)
+        val currency = response.optString("currency", AppConfig.DEFAULT_CURRENCY)
+        val totals = response.optJSONObject("totals") ?: JSONObject()
+        val subscriptions = response.optJSONArray("subscriptions")?.mapObjects { sub ->
+            InsightSubscription(
+                name = sub.optString("merchant", sub.optString("name", "Suscripción")),
+                amount = sub.optDouble("amount", sub.optDouble("average", 0.0)),
+                monthly = sub.optDouble("monthly", sub.optDouble("monthlyEquivalent", sub.optDouble("amount", 0.0))),
+                frequency = sub.optString("cadence", sub.optString("frequency", "mensual")),
+                nextDate = sub.optString("nextDate", sub.optString("nextExpected"))
+                    .takeIf { it.isNotBlank() && it != "null" },
+                cancelled = !sub.optString("cancelledSince").isNullOrBlank() && sub.optString("cancelledSince") != "null"
+            )
+        }.orEmpty().sortedByDescending { it.monthly }
+        val signals = response.optJSONArray("signals")?.mapObjects { sig ->
+            InsightSignal(
+                id = sig.optString("id", sig.optString("_id")),
+                title = sig.optString("title", sig.optString("merchant", "Señal")),
+                detail = sig.optString("message", sig.optString("detail", sig.optString("summary"))),
+                severity = sig.optString("severity", sig.optString("priority", "medium"))
+            )
+        }.orEmpty()
+        return InsightsOverview(
+            currency = currency,
+            subscriptions = subscriptions,
+            subscriptionsMonthly = totals.optDouble("monthly", subscriptions.filterNot { it.cancelled }.sumOf { it.monthly }),
+            subscriptionsYearly = totals.optDouble("yearly", subscriptions.filterNot { it.cancelled }.sumOf { it.monthly * 12.0 }),
+            signals = signals,
+            loaded = true
+        )
+    }
+
     private fun flexibleArray(path: String, token: String): JSONArray {
         return runCatching { api.getArray(path, token) }
-            .getOrElse { api.get(path, token).firstArray("data", "items", "budgets", "goals", "months", "cashflow") }
+            .getOrElse { api.get(path, token).firstArray("data", "items", "notifications", "budgets", "goals", "months", "cashflow") }
     }
 }
 
