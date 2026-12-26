@@ -283,13 +283,31 @@ fun BankAccountsCard(
 
 @Composable
 fun AccountBankHeader(bank: String, total: Double, hidden: Boolean) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = ContaSpacing.xs),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(bank, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-        StatusChip(money(total, hidden), if (total >= 0.0) ContaIncome else ContaDanger)
+    val accent = if (total >= 0.0) ContaIncome else ContaDanger
+    Column(Modifier.fillMaxWidth().padding(top = ContaSpacing.sm), verticalArrangement = Arrangement.spacedBy(ContaSpacing.xs)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    Modifier
+                        .size(28.dp)
+                        .background(ExecutiveSky.copy(alpha = 0.14f), androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(painterResource(R.drawable.ic_bank), contentDescription = null, tint = ExecutiveSky, modifier = Modifier.size(15.dp))
+                }
+                Text(bank, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            StatusChip(money(total, hidden), accent)
+        }
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f))
     }
 }
 

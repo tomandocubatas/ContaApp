@@ -10,6 +10,7 @@ import com.contaapp.android.ui.theme.ContaSpacing
 import com.contaapp.android.ui.theme.ContaRadius
 import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.Crossfade
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -544,11 +545,20 @@ fun ContaBottomBar(selectedTab: Tab, onSelected: (Tab) -> Unit) {
                 ) {
                     visibleTabs.forEach { tab ->
                         val selected = selectedTab == tab || (tab == Tab.More && selectedTab !in visibleTabs)
-                        val bg = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent
-                        val fg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        val bg by androidx.compose.animation.animateColorAsState(
+                            targetValue = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent,
+                            animationSpec = androidx.compose.animation.core.tween(200),
+                            label = "dock-bg"
+                        )
+                        val fg by androidx.compose.animation.animateColorAsState(
+                            targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            animationSpec = androidx.compose.animation.core.tween(200),
+                            label = "dock-fg"
+                        )
                         Column(
                             modifier = Modifier
                                 .weight(1f)
+                                .clip(RoundedCornerShape(22.dp))
                                 .background(bg, RoundedCornerShape(22.dp))
                                 .clickable {
                                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
@@ -571,6 +581,11 @@ fun ContaBottomBar(selectedTab: Tab, onSelected: (Tab) -> Unit) {
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                            Box(
+                                Modifier
+                                    .size(width = if (selected) 18.dp else 0.dp, height = 3.dp)
+                                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
                             )
                         }
                     }
