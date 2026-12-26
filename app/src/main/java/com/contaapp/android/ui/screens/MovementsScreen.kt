@@ -570,6 +570,7 @@ fun MovementFilterSheet(
 ) {
     val topCategories = categories.take(8)
     val topAccounts = accounts.take(8)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     Column(
         Modifier
             .fillMaxWidth()
@@ -578,23 +579,31 @@ fun MovementFilterSheet(
             .padding(horizontal = ContaSpacing.lg, vertical = ContaSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
     ) {
-        SectionHeader(stringResource(R.string.movements_filtros_de_movimientos), "busqueda avanzada")
+        SectionHeader(stringResource(R.string.movements_filtros_de_movimientos), "búsqueda avanzada")
         Text(
-            "Combina texto, fechas, cuenta, categoria, importe y agrupacion.",
+            "Combina texto, fechas, cuenta, categoría, importe y agrupación.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall
         )
         LazyColumn(
             modifier = Modifier.weight(1f, fill = false),
-            verticalArrangement = Arrangement.spacedBy(ContaSpacing.sm)
+            verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)
         ) {
             item {
                 OutlinedTextField(
                     value = text,
                     onValueChange = onText,
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_receipt), contentDescription = null) },
+                    leadingIcon = { Text("🔍", style = MaterialTheme.typography.bodyLarge) },
+                    trailingIcon = if (text.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { onText("") }) {
+                                Text("✕", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    } else null,
                     label = { Text(stringResource(R.string.movements_buscar_concepto_comercio_o_texto)) },
                     singleLine = true,
+                    shape = RoundedCornerShape(ContaRadius.lg),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -603,10 +612,10 @@ fun MovementFilterSheet(
                     premiumPeriodOptions().forEach { option ->
                         FilterButton(
                             option.homeLabel()
-                                .replace("Todo el historico", "Historico")
+                                .replace("Todo el histórico", "Histórico")
                                 .replace("Mes actual", "Mes")
                                 .replace("Trimestre actual", "Trimestre")
-                                .replace("Anio actual", "Anio"),
+                                .replace("Año actual", "Año"),
                             range == option
                         ) { onRange(option) }
                     }
@@ -614,10 +623,11 @@ fun MovementFilterSheet(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(value = dateFrom, onValueChange = onDateFrom, label = { Text(stringResource(R.string.movements_desde)) }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = dateTo, onValueChange = onDateTo, label = { Text(stringResource(R.string.movements_hasta)) }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = dateFrom, onValueChange = onDateFrom, label = { Text(stringResource(R.string.movements_desde)) }, singleLine = true, shape = RoundedCornerShape(ContaRadius.lg), modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = dateTo, onValueChange = onDateTo, label = { Text(stringResource(R.string.movements_hasta)) }, singleLine = true, shape = RoundedCornerShape(ContaRadius.lg), modifier = Modifier.weight(1f))
                 }
             }
+            item { androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)) }
             item {
                 CompactFilterSection(R.drawable.ic_receipt, "Tipo") {
                     FilterButton(stringResource(R.string.movements_todos), type == null) { onType(null) }
@@ -634,7 +644,7 @@ fun MovementFilterSheet(
                 }
             }
             item {
-                CompactFilterSection(R.drawable.ic_settings, "Categoria") {
+                CompactFilterSection(R.drawable.ic_settings, "Categoría") {
                     FilterButton(stringResource(R.string.movements_todas), categoryId == null) { onCategoryId(null) }
                     topCategories.forEach { category ->
                         FilterButton(category.name.take(14), categoryId == category.id) { onCategoryId(category.id) }
@@ -642,7 +652,7 @@ fun MovementFilterSheet(
                 }
             }
             item {
-                CompactFilterSection(R.drawable.ic_shield, "Revision") {
+                CompactFilterSection(R.drawable.ic_shield, "Revisión") {
                     FilterButton(stringResource(R.string.movements_todas), reviewed == null) { onReviewed(null) }
                     FilterButton(stringResource(R.string.movements_pendientes), reviewed == false) { onReviewed(false) }
                     FilterButton(stringResource(R.string.movements_revisadas), reviewed == true) { onReviewed(true) }
@@ -650,8 +660,8 @@ fun MovementFilterSheet(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(value = minAmount, onValueChange = onMinAmount, label = { Text(stringResource(R.string.movements_importe_min)) }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = maxAmount, onValueChange = onMaxAmount, label = { Text(stringResource(R.string.movements_importe_max)) }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = minAmount, onValueChange = onMinAmount, label = { Text(stringResource(R.string.movements_importe_min)) }, singleLine = true, shape = RoundedCornerShape(ContaRadius.lg), modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = maxAmount, onValueChange = onMaxAmount, label = { Text(stringResource(R.string.movements_importe_max)) }, singleLine = true, shape = RoundedCornerShape(ContaRadius.lg), modifier = Modifier.weight(1f))
                 }
             }
             item {
@@ -662,9 +672,25 @@ fun MovementFilterSheet(
                 }
             }
         }
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
         Row(horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), modifier = Modifier.fillMaxWidth()) {
-            WalletActionButton(stringResource(R.string.movements_limpiar), onClear, Modifier.weight(1f))
-            Button(onClick = onApply, shape = RoundedCornerShape(50), modifier = Modifier.weight(1f)) { Text(stringResource(R.string.movements_aplicar)) }
+            WalletActionButton(
+                stringResource(R.string.movements_limpiar),
+                {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onClear()
+                },
+                Modifier.weight(1f),
+                danger = true
+            )
+            Button(
+                onClick = {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onApply()
+                },
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.weight(1f)
+            ) { Text(stringResource(R.string.movements_aplicar), fontWeight = FontWeight.Bold) }
         }
     }
 }

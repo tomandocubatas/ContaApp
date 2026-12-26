@@ -262,10 +262,10 @@ fun InsuranceRenewalCalendarCard(renewals: List<com.contaapp.android.domain.Insu
     ) {
         Column(Modifier.padding(ContaSpacing.lg), verticalArrangement = Arrangement.spacedBy(ContaSpacing.md)) {
             SectionHeader(stringResource(R.string.insurance_calendario_de_renovaciones), "${upcoming.size} fechas")
-            upcoming.forEach { renewal ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            upcoming.forEachIndexed { idx, renewal ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(44.dp).background(ContaWarning.copy(alpha = 0.12f), RoundedCornerShape(ContaRadius.md)),
+                        Modifier.size(44.dp).background(ContaWarning.copy(alpha = 0.14f), androidx.compose.foundation.shape.CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(renewal.date.takeLast(2), color = ContaWarning, fontWeight = FontWeight.Black)
@@ -275,6 +275,9 @@ fun InsuranceRenewalCalendarCard(renewals: List<com.contaapp.android.domain.Insu
                         Text(renewal.names.take(2).joinToString(", "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     StatusChip("${renewal.count}", ContaWarning)
+                }
+                if (idx < upcoming.lastIndex) {
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
                 }
             }
         }
@@ -299,7 +302,7 @@ fun InsuranceCalendarSummary(policies: List<InsurancePolicy>, annualPremium: Dou
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = ContaCardDefaults.elevation(), border = ContaCardDefaults.border(),
-        shape = RoundedCornerShape(ContaRadius.md),
+        shape = RoundedCornerShape(ContaRadius.xl),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(Modifier.fillMaxWidth().padding(ContaSpacing.md), horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm)) {

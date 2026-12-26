@@ -196,17 +196,24 @@ fun DebtSourceSummaryCard(label: String, debts: List<DebtDetail>, hidden: Boolea
     val pending = debts.sumOf { it.pendingAmount }
     val payment = debts.sumOf { it.monthlyPayment }
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.68f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = RoundedCornerShape(ContaRadius.lg),
+        border = ContaCardDefaults.border(),
+        shape = RoundedCornerShape(ContaRadius.xl),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             Modifier.fillMaxWidth().padding(ContaSpacing.md),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(ContaSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Box(
+                Modifier.size(34.dp).background(ContaDanger.copy(alpha = 0.14f), androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(painterResource(R.drawable.ic_credit_card), contentDescription = null, tint = ContaDanger, modifier = Modifier.size(17.dp))
+            }
+            Column(Modifier.weight(1f)) {
                 Text(label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black)
                 Text(stringResource(R.string.debt_operaciones_cuota, debts.size, money(payment, hidden)), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
